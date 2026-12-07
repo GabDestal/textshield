@@ -68,6 +68,13 @@ RESULT_NAMES = {
     "SkippedAttackResult": SKIPPED,
 }
 SimilarityFn = Callable[[Sequence[str], Sequence[str]], np.ndarray]
+# TextFooler's part-of-speech constraint calls nltk.pos_tag, which since NLTK 3.9 loads the
+# "_eng" tagger; TextAttack 0.3.11 only downloads the old pickle-based one. Same model, so the
+# baselines (run with it installed) stay comparable.
+NLTK_RESOURCES = (
+    ("taggers/averaged_perceptron_tagger_eng", "averaged_perceptron_tagger_eng"),
+    ("taggers/universal_tagset", "universal_tagset"),  # TextFooler maps tags to this tagset
+)
 
 
 # --------------------------------------------------------------------------- building blocks
@@ -466,6 +473,33 @@ def run_plan(
     ]
 
 
+def ensure_nltk_resources(resources: Sequence[tuple[str, str]] = NLTK_RESOURCES) -> list[str]:
+    """Download the NLTK data the recipes need but TextAttack's own setup does not fetch.
+
+    Fails loudly before any attack starts rather than on a recipe's first example.
+
+    Args:
+        resources: ``(nltk.data path, downloader package)`` pairs.
+
+    Returns:
+        The packages that were downloaded (empty if all were present).
+
+    Raises:
+        RuntimeError: If a download fails (e.g. no internet).
+    """
+    import nltk
+
+    fetched = []
+    for path, package in resources:
+        try:
+            nltk.data.find(path)
+        except LookupError:
+            if not nltk.download(package, quiet=True):
+                raise RuntimeError(f"Could not download NLTK resource {package!r}") from None
+            fetched.append(package)
+    return fetched
+
+
 def keep_tensorflow_on_cpu() -> None:
     """Hide GPUs from TensorFlow (used only by TextFooler's Universal Sentence Encoder).
 
@@ -538,6 +572,8 @@ def main(argv: list[str] | None = None) -> None:
     for _, _cfg, name in plan:
         suite.recipe(name)  # fail before any work on an unknown recipe
     keep_tensorflow_on_cpu()
+    if fetched := ensure_nltk_resources():
+        print("downloaded NLTK resources:", fetched, flush=True)
     loaded: tuple[str, int] | None = None
     classifier: TextClassifier | None = None
 

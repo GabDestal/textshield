@@ -65,7 +65,8 @@ named-entity change, semantic drift, label-preserving vs label-changing). Export
   pull in tensorflow_hub. Check compatibility first; pin exact versions in requirements.txt once it works.
 - Attacks (`src/attacks.py`, `configs/attacks.yaml`): run TextFooler one process at a time on a
   16 GB machine (TF + USE + the counter-fitted embedding cache; 3-5 parallel processes hit
-  MemoryError / paging-file errors). Sentence-embedding cosine is NOT a label-preservation check: a typo can score
+  MemoryError / paging-file errors). TextFooler needs NLTK's `averaged_perceptron_tagger_eng`,
+  which TextAttack 0.3.11 does not download (`src.attacks.ensure_nltk_resources` does). Sentence-embedding cosine is NOT a label-preservation check: a typo can score
   lower than an antonym (see `docs/backtranslation_attack.md`).
 - Wrap HF models with `textattack.models.wrappers.HuggingFaceModelWrapper` (or a custom wrapper for BiLSTM).
 
