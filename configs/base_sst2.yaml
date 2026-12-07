@@ -10,5 +10,13 @@ data:
   split_seed: 1234       # FIXED seed for val split + attack subset; independent of `seeds`
   attack_subset_size: 500   # same subset for every model; capped at test size
 
+# Shared by every neural model (deep-merged into each config's `training:`). Dataset property:
+# val = 872 sentences, so one sentence = 0.11 pp of val accuracy. A shorter patience lets a
+# one- or two-sentence dip end a run early (BiLSTM seed 43 stopped at epoch 1.5 with patience 4).
+# 6 evaluations = 3 epochs at evals_per_epoch 2. For the 3-epoch transformer runs (6 evaluations
+# in total) this means no early stop: best-checkpoint selection on val still applies.
+training:
+  early_stopping_patience: 6
+
 attack:
   recipes: [deepwordbug, textfooler, pwws]

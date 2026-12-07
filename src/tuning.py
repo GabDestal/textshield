@@ -31,7 +31,7 @@ from models.utils import (
     save_json,
 )
 from src.preprocessing import fingerprint, load_processed
-from src.training import run_training
+from src.training import finished_run_matches, run_training
 
 
 def run_grid(
@@ -61,7 +61,7 @@ def run_grid(
 
     Raises:
         ValueError: If the config has no ``tuning`` section.
-        RuntimeError: If a reused grid point was trained on different data.
+        RuntimeError: If a reused grid point was trained on different data or config.
     """
     if cfg.tuning is None:
         raise ValueError(f"{cfg.experiment_name}: config has no `tuning` section")
@@ -75,14 +75,15 @@ def run_grid(
     for value in cfg.tuning.values:
         tag = f"{param.split('.')[-1]}={value:g}"
         run_dir = out_dir / tag / str(seed)
-        if (run_dir / "metrics.json").exists():  # resume: finished grid points are reused
+        point_cfg = override_config(cfg, param, value)
+        if finished_run_matches(run_dir, point_cfg):  # resume: finished points are reused
             m = json.loads((run_dir / "metrics.json").read_text(encoding="utf-8"))
             if m.get("data_sha256", {}) != data_sha:
                 raise RuntimeError(f"{run_dir} was trained on different data; archive it first")
             print(f"[{cfg.experiment_name}] {tag}: reusing finished run {run_dir}")
         else:
             m = run_training(
-                override_config(cfg, param, value),
+                point_cfg,
                 seed,
                 results_dir=run_dir,
                 ckpt_dir=checkpoint_root / cfg.experiment_name / "tuning" / tag / str(seed),

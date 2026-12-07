@@ -22,7 +22,6 @@ training:
   warmup_ratio: 0.0
   max_grad_norm: 1.0
   evals_per_epoch: 2
-  early_stopping_patience: 4   # = 2 epochs without val improvement
   selection_metric: accuracy
   bucket_size_multiplier: 50
   fp16: false

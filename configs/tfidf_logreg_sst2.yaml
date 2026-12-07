@@ -1,5 +1,6 @@
 inherit: base_sst2.yaml
 experiment_name: tfidf_logreg_sst2
+training: null             # closed-form fit: drop the base's neural training settings
 
 model:
   type: tfidf_logreg

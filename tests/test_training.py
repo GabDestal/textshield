@@ -14,7 +14,7 @@ from torch import nn
 from models.baseline import BiLSTMClassifier, Vocab
 from models.utils import BiLSTMConfig, override_config
 from src.inference import BiLSTMTextClassifier, load_classifier
-from src.training import bucketed_batches, run_training
+from src.training import bucketed_batches, finished_run_matches, main, run_training
 from src.tuning import run_grid
 from tests.conftest import make_config
 
@@ -227,3 +227,51 @@ def test_tuning_resumes_and_extends(
     grid = run_grid(wider, 0, tmp_path / "res", tmp_path / "ckpt", device="cpu", splits=toy_splits)
     assert calls == [1.0, 10.0]
     assert len(grid) == 3
+
+
+def test_tuning_rejects_points_from_another_config(
+    toy_splits: dict[str, pd.DataFrame], tmp_path: Path
+) -> None:
+    cfg = make_config(
+        tmp_path,
+        "tfidf_logreg_sst2.yaml",
+        {"model": {"tfidf": {"min_df": 1}}, "tuning": {"values": [1.0]}},
+    )
+    run_grid(cfg, 0, tmp_path / "res", tmp_path / "ckpt", device="cpu", splits=toy_splits)
+    other = override_config(cfg, "model.tfidf.max_features", 10)
+    with pytest.raises(RuntimeError, match="different config"):
+        run_grid(other, 0, tmp_path / "res", tmp_path / "ckpt", device="cpu", splits=toy_splits)
+
+
+def test_finished_run_matches(toy_splits: dict[str, pd.DataFrame], tmp_path: Path) -> None:
+    cfg = make_config(tmp_path, "tfidf_logreg_sst2.yaml", {"model": {"tfidf": {"min_df": 1}}})
+    run_dir = tmp_path / "res" / "0"
+    assert not finished_run_matches(run_dir, cfg)
+    _run(cfg, toy_splits, tmp_path)
+    assert finished_run_matches(run_dir, cfg)
+    assert finished_run_matches(run_dir, override_config(cfg, "tuning.values", [5.0]))
+    with pytest.raises(RuntimeError, match="different config"):
+        finished_run_matches(run_dir, override_config(cfg, "model.logreg.C", 0.5))
+
+
+def test_cli_skip_existing(toy_splits: dict[str, pd.DataFrame], tmp_path: Path) -> None:
+    cfg = make_config(tmp_path, "tfidf_logreg_sst2.yaml", {"model": {"tfidf": {"min_df": 1}}})
+    cfg_path = tmp_path / "test_tfidf_logreg_sst2.yaml"
+    _run(cfg, toy_splits, tmp_path)  # finished run at res/0 with this config
+    res_root = tmp_path / "root"
+    (res_root / cfg.experiment_name).mkdir(parents=True)
+    (tmp_path / "res" / "0").rename(res_root / cfg.experiment_name / "0")
+    main(
+        [
+            "--config",
+            str(cfg_path),
+            "--seed",
+            "0",
+            "--skip-existing",
+            "--results-root",
+            str(res_root),
+            "--checkpoint-root",
+            str(tmp_path / "ck"),
+        ]
+    )
+    assert not (tmp_path / "ck").exists()  # skipped: nothing retrained

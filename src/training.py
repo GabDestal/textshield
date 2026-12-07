@@ -17,6 +17,7 @@ from disk for the final evaluation, so the reported numbers are those of the sav
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import platform
 import shutil
@@ -292,6 +293,33 @@ def _build_and_train(
 
 
 # --------------------------------------------------------------------------- run
+def finished_run_matches(results_dir: Path, cfg: ExperimentConfig) -> bool:
+    """Check whether a run already finished with exactly this config (resume / skip logic).
+
+    Args:
+        results_dir: The run's results directory.
+        cfg: The config the caller is about to run.
+
+    Returns:
+        ``True`` if ``metrics.json`` exists and was produced by ``cfg``; ``False`` if absent.
+
+    Raises:
+        RuntimeError: If the finished run used a different config (it must be archived, not
+            silently reused or overwritten).
+    """
+    path = results_dir / "metrics.json"
+    if not path.exists():
+        return False
+    done = dict(json.loads(path.read_text(encoding="utf-8")).get("config") or {})
+    want = config_to_dict(cfg)
+    # The grid definition does not change a single run (extending a grid must reuse points).
+    done.pop("tuning", None)
+    want.pop("tuning", None)
+    if done != want:
+        raise RuntimeError(f"{results_dir} was produced by a different config; archive it first")
+    return True
+
+
 def run_training(
     cfg: ExperimentConfig,
     seed: int,
@@ -423,15 +451,24 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--device", default=None, help="e.g. cpu, cuda (default: auto)")
     parser.add_argument("--results-root", default="results")
     parser.add_argument("--checkpoint-root", default="checkpoints")
+    parser.add_argument(
+        "--skip-existing",
+        action="store_true",
+        help="skip seeds already finished with this exact config (error if config differs)",
+    )
     args = parser.parse_args(argv)
 
     cfg = load_config(resolve_path(args.config))
     seeds = [args.seed] if args.seed is not None else cfg.seeds
     for seed in seeds:
+        results_dir = resolve_path(args.results_root) / cfg.experiment_name / str(seed)
+        if args.skip_existing and finished_run_matches(results_dir, cfg):
+            print(f"[{cfg.experiment_name} seed={seed}] skip: already finished with this config")
+            continue
         run_training(
             cfg,
             seed,
-            results_dir=resolve_path(args.results_root) / cfg.experiment_name / str(seed),
+            results_dir=results_dir,
             ckpt_dir=resolve_path(args.checkpoint_root) / cfg.experiment_name / str(seed),
             device=args.device,
         )
