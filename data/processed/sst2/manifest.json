@@ -1,0 +1,80 @@
+{
+  "manifest_version": 2,
+  "dataset": "sst2",
+  "sources": {
+    "train": {
+      "hf_path": "stanfordnlp/sst2",
+      "split": "train",
+      "text_column": "sentence",
+      "label_column": "label"
+    },
+    "val": {
+      "hf_path": "stanfordnlp/sst2",
+      "split": "validation",
+      "text_column": "sentence",
+      "label_column": "label"
+    },
+    "test": {
+      "hf_path": "SetFit/sst2",
+      "split": "test",
+      "text_column": "text",
+      "label_column": "label"
+    }
+  },
+  "val_origin": "official validation split",
+  "label_names": [
+    "negative",
+    "positive"
+  ],
+  "data_config": {
+    "dataset": "sst2",
+    "raw_dir": "data/raw",
+    "processed_dir": "data/processed",
+    "max_length": 128,
+    "val_fraction": 0.1,
+    "split_seed": 1234,
+    "attack_subset_size": 500
+  },
+  "filter_stats": {
+    "train_dropped_empty_or_invalid": 0,
+    "test_dropped_empty_or_invalid": 0,
+    "val_dropped_empty_or_invalid": 0,
+    "train_texts_with_conflicting_labels": 5,
+    "train_dropped_duplicates": 371,
+    "overlap_test_in_train": 1,
+    "overlap_val_in_train": 0,
+    "overlap_test_in_val": 0,
+    "val_dropped_test_overlap": 0,
+    "train_dropped_eval_leakage": 1
+  },
+  "sizes": {
+    "train": 66977,
+    "val": 872,
+    "test": 1821,
+    "attack_subset": 500
+  },
+  "class_distribution": {
+    "train": {
+      "negative": 29647,
+      "positive": 37330
+    },
+    "val": {
+      "negative": 428,
+      "positive": 444
+    },
+    "test": {
+      "negative": 912,
+      "positive": 909
+    },
+    "attack_subset": {
+      "negative": 241,
+      "positive": 259
+    }
+  },
+  "sha256": {
+    "train": "b7620b0e485f0a8f96fa4c839818e1ccfdd23b6155fa883078b05601c8b121c9",
+    "val": "671af978780e8f3c0fc0352ca77fe594b29b0b96b0dc4f9595b602be49f3707f",
+    "test": "dff5555cccbfa0c309bf050749494e10be33c493cbca8ede60cc3900479c17a3",
+    "attack_subset": "ca6dc1fd50fc7bcaea6088660755118c504ce20c1a8fb0bbd43f34a0805aafb8"
+  }
+}

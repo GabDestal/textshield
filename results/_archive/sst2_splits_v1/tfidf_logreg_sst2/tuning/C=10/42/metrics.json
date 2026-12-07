@@ -1,0 +1,99 @@
+{
+  "experiment_name": "tfidf_logreg_sst2",
+  "seed": 42,
+  "config": {
+    "experiment_name": "tfidf_logreg_sst2",
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "data": {
+      "dataset": "sst2",
+      "raw_dir": "data/raw",
+      "processed_dir": "data/processed",
+      "max_length": 128,
+      "val_fraction": 0.1,
+      "split_seed": 1234,
+      "attack_subset_size": 500
+    },
+    "model": {
+      "type": "tfidf_logreg",
+      "name": "tfidf-logreg",
+      "tfidf": {
+        "max_features": 50000,
+        "ngram_min": 1,
+        "ngram_max": 2,
+        "min_df": 2,
+        "sublinear_tf": true,
+        "lowercase": true
+      },
+      "logreg": {
+        "C": 10.0,
+        "max_iter": 2000
+      },
+      "bilstm": null
+    },
+    "attack": {
+      "recipes": [
+        "deepwordbug",
+        "textfooler",
+        "pwws"
+      ]
+    },
+    "training": null,
+    "tuning": {
+      "param": "model.logreg.C",
+      "values": [
+        0.01,
+        0.1,
+        1.0,
+        10.0,
+        100.0
+      ]
+    }
+  },
+  "model_type": "tfidf_logreg",
+  "num_parameters": 50001,
+  "checkpoint_bytes": 2445635,
+  "checkpoint_dir": "C:\\Users\\gdest\\textshield\\checkpoints\\tfidf_logreg_sst2\\tuning\\C=10\\42",
+  "device": "cpu",
+  "versions": {
+    "python": "3.10.19",
+    "torch": "2.14.1+cpu",
+    "transformers": "4.57.6",
+    "sklearn": "1.7.2"
+  },
+  "train": {
+    "history": [
+      {
+        "val_accuracy": 0.9235592714243057,
+        "val_macro_f1": 0.9223961618801957
+      }
+    ],
+    "best": {
+      "value": 0.9235592714243057
+    },
+    "train_time_s": 2.1423370838165283,
+    "vocab_size": 50000
+  },
+  "val": {
+    "accuracy": 0.9235592714243057,
+    "macro_f1": 0.9223961618801957,
+    "n": 6698,
+    "per_class": {
+      "negative": {
+        "precision": 0.9210435976656368,
+        "recall": 0.9048903878583474,
+        "f1": 0.9128955427015992,
+        "support": 2965
+      },
+      "positive": {
+        "precision": 0.9254953764861295,
+        "recall": 0.9383873560139299,
+        "f1": 0.9318967810587923,
+        "support": 3733
+      }
+    }
+  }
+}

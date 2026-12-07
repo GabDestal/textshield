@@ -13,11 +13,22 @@ import yaml
 from models.utils import (
     REPO_ROOT,
     ExperimentConfig,
+    dir_size_bytes,
     get_device,
+    load_attack_config,
     load_config,
+    load_raw_config,
+    override_config,
     resolve_path,
     save_json,
     set_seed,
+)
+
+CONFIGS = REPO_ROOT / "configs"
+MODEL_CONFIGS = sorted(
+    p
+    for p in CONFIGS.glob("*.yaml")
+    if not p.name.startswith(("base_", "smoke_")) and p.name != "attacks.yaml"
 )
 
 
@@ -36,12 +47,19 @@ def test_set_seed_reproducible() -> None:
     assert a != c
 
 
-def test_load_repo_config() -> None:
-    cfg = load_config(REPO_ROOT / "configs" / "config.yaml")
+@pytest.mark.parametrize("path", MODEL_CONFIGS, ids=lambda p: p.name)
+def test_all_repo_configs_load(path: Path) -> None:
+    cfg = load_config(path)
     assert isinstance(cfg, ExperimentConfig)
-    assert cfg.data.dataset in {"sst2", "ag_news"}
-    assert isinstance(cfg.training.learning_rate, float)
-    assert cfg.attack.recipes
+    assert cfg.experiment_name == path.stem  # results dir name matches config file
+    assert len(cfg.seeds) == 3
+
+
+def test_inherit_merges_base() -> None:
+    raw = load_raw_config(CONFIGS / "distilbert_sst2.yaml")
+    assert "inherit" not in raw
+    assert raw["data"]["dataset"] == "sst2"  # from base
+    assert raw["model"]["type"] == "hf"  # from child
 
 
 def _write(tmp_path: Path, raw: dict) -> Path:
@@ -50,44 +68,70 @@ def _write(tmp_path: Path, raw: dict) -> Path:
     return p
 
 
-def _raw_config() -> dict:
-    with open(REPO_ROOT / "configs" / "config.yaml", encoding="utf-8") as fh:
-        return yaml.safe_load(fh)
+def _raw() -> dict:
+    return load_raw_config(CONFIGS / "distilbert_sst2.yaml")
 
 
 def test_load_config_rejects_unknown_key(tmp_path: Path) -> None:
-    raw = _raw_config()
+    raw = _raw()
     raw["training"]["learnig_rate"] = 1e-3  # typo
     with pytest.raises(KeyError, match="training.learnig_rate"):
         load_config(_write(tmp_path, raw))
 
 
 def test_load_config_rejects_missing_key(tmp_path: Path) -> None:
-    raw = _raw_config()
+    raw = _raw()
     del raw["data"]["split_seed"]
     with pytest.raises(KeyError, match="data.split_seed"):
         load_config(_write(tmp_path, raw))
 
 
 def test_load_config_type_checks(tmp_path: Path) -> None:
-    raw = _raw_config()
+    raw = _raw()
     raw["training"]["epochs"] = "three"
     with pytest.raises(TypeError, match="training.epochs"):
         load_config(_write(tmp_path, raw))
 
 
 def test_load_config_int_for_float_ok(tmp_path: Path) -> None:
-    raw = _raw_config()
+    raw = _raw()
     raw["training"]["weight_decay"] = 0
     cfg = load_config(_write(tmp_path, raw))
+    assert cfg.training is not None
     assert cfg.training.weight_decay == 0.0
     assert isinstance(cfg.training.weight_decay, float)
 
 
-def test_config_is_frozen() -> None:
-    cfg = load_config(REPO_ROOT / "configs" / "config.yaml")
+def test_validate_requires_sections(tmp_path: Path) -> None:
+    raw = _raw()
+    raw["model"]["type"] = "bilstm"  # no model.bilstm section
+    with pytest.raises(ValueError, match="model.bilstm"):
+        load_config(_write(tmp_path, raw))
+    raw["model"]["type"] = "svm"
+    with pytest.raises(ValueError, match="model.type"):
+        load_config(_write(tmp_path, raw))
+
+
+def test_validate_tuning_param(tmp_path: Path) -> None:
+    raw = _raw()
+    raw["tuning"]["param"] = "training.nope"
     with pytest.raises(AttributeError):
-        cfg.seed = 0  # type: ignore[misc]
+        load_config(_write(tmp_path, raw))
+
+
+def test_override_config() -> None:
+    cfg = load_config(CONFIGS / "tfidf_logreg_sst2.yaml")
+    new = override_config(cfg, "model.logreg.C", 0.5)
+    assert new.model.logreg is not None and new.model.logreg.C == 0.5
+    assert cfg.model.logreg is not None and cfg.model.logreg.C != 0.5  # original untouched
+    with pytest.raises(KeyError):
+        override_config(cfg, "model.logreg.nope", 1)
+
+
+def test_config_is_frozen() -> None:
+    cfg = load_config(CONFIGS / "distilbert_sst2.yaml")
+    with pytest.raises(AttributeError):
+        cfg.seeds = []  # type: ignore[misc]
 
 
 def test_get_device() -> None:
@@ -107,3 +151,23 @@ def test_save_json_no_overwrite(tmp_path: Path) -> None:
         save_json({"a": 2}, p)
     save_json({"a": 3}, p, overwrite=True)
     assert p.read_text(encoding="utf-8").count("3") == 1
+    assert dir_size_bytes(tmp_path) == p.stat().st_size
+
+
+def test_attack_config_loads_and_covers_model_recipes() -> None:
+    suite = load_attack_config(CONFIGS / "attacks.yaml")
+    assert suite.query_budget > 0
+    for path in MODEL_CONFIGS:
+        for name in load_config(path).attack.recipes:
+            suite.recipe(name)  # every recipe a model config asks for is defined
+    with pytest.raises(KeyError):
+        suite.recipe("nope")
+
+
+def test_attack_config_rejects_duplicates(tmp_path: Path) -> None:
+    raw = load_raw_config(CONFIGS / "attacks.yaml")
+    raw["recipes"].append(dict(raw["recipes"][0]))
+    p = tmp_path / "a.yaml"
+    p.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    with pytest.raises(ValueError, match="Duplicate"):
+        load_attack_config(p)

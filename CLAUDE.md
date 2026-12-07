@@ -54,8 +54,19 @@ named-entity change, semantic drift, label-preserving vs label-changing). Export
 - `app.py` — Streamlit demo (input → prediction → live attack → highlighted diff, confidence, latency, model size)
 
 ## Known pitfalls
+- SST-2 splits (manifest v2): train = full GLUE train (67k phrase-level examples, no carve-out);
+  val = GLUE validation (872 sentences), used ONLY for early stopping / model selection / tuning;
+  test = labelled sentence-level SST-2 test (1,821, `SetFit/sst2`), the only split numbers are
+  reported on. Train texts appearing verbatim in val/test are removed (leakage). SetFit writes
+  brackets as PTB tokens (`-lrb-`/`-rrb-`); cleaning maps them back to `(`/`)` like GLUE.
+  v1 (val carved from phrase-level train) inflated val by ~10 pp and biased selection toward
+  memorisation; v1 results are archived under `results/_archive/sst2_splits_v1/`.
 - TextAttack pins/depends on specific library versions and some recipes (TextFooler's USE constraint)
   pull in tensorflow_hub. Check compatibility first; pin exact versions in requirements.txt once it works.
+- Attacks (`src/attacks.py`, `configs/attacks.yaml`): run TextFooler one process at a time on a
+  16 GB machine (TF + USE + the counter-fitted embedding cache; 3-5 parallel processes hit
+  MemoryError / paging-file errors). Sentence-embedding cosine is NOT a label-preservation check: a typo can score
+  lower than an antonym (see `docs/backtranslation_attack.md`).
 - Wrap HF models with `textattack.models.wrappers.HuggingFaceModelWrapper` (or a custom wrapper for BiLSTM).
 
 ## Roadmap

@@ -1,0 +1,21 @@
+inherit: base_sst2.yaml
+experiment_name: roberta_sst2
+
+model:
+  type: hf
+  name: roberta-base
+
+training:
+  epochs: 3
+  batch_size: 32
+  eval_batch_size: 128
+  learning_rate: 2.0e-5    # fixed, not tuned (budget); RoBERTa paper GLUE range 1e-5..3e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  max_grad_norm: 1.0
+  evals_per_epoch: 2
+  selection_metric: accuracy
+  bucket_size_multiplier: 50
+  fp16: true               # CUDA only; ignored on CPU
+  adversarial_training: false
+

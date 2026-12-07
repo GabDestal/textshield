@@ -1,0 +1,116 @@
+{
+  "experiment_name": "tfidf_logreg_sst2",
+  "seed": 42,
+  "config": {
+    "experiment_name": "tfidf_logreg_sst2",
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "data": {
+      "dataset": "sst2",
+      "raw_dir": "data/raw",
+      "processed_dir": "data/processed",
+      "max_length": 128,
+      "val_fraction": 0.1,
+      "split_seed": 1234,
+      "attack_subset_size": 500
+    },
+    "model": {
+      "type": "tfidf_logreg",
+      "name": "tfidf-logreg",
+      "tfidf": {
+        "max_features": 50000,
+        "ngram_min": 1,
+        "ngram_max": 2,
+        "min_df": 2,
+        "sublinear_tf": true,
+        "lowercase": true
+      },
+      "logreg": {
+        "C": 1.0,
+        "max_iter": 2000
+      },
+      "bilstm": null
+    },
+    "attack": {
+      "recipes": [
+        "deepwordbug",
+        "textfooler",
+        "pwws"
+      ]
+    },
+    "training": null,
+    "tuning": {
+      "param": "model.logreg.C",
+      "values": [
+        0.01,
+        0.1,
+        1.0,
+        10.0,
+        100.0
+      ]
+    }
+  },
+  "model_type": "tfidf_logreg",
+  "num_parameters": 50001,
+  "checkpoint_bytes": 2445091,
+  "checkpoint_dir": "C:\\Users\\gdest\\textshield\\checkpoints\\tfidf_logreg_sst2\\tuning\\C=1\\42",
+  "device": "cpu",
+  "hardware": {
+    "device": "cpu",
+    "cpu": "Intel(R) Core(TM) Ultra 7 155H",
+    "gpu": null,
+    "cpu_threads": 16,
+    "ram_gb": 15.6,
+    "platform": "Windows-10-10.0.26300-SP0"
+  },
+  "data_sha256": {
+    "train": "b7620b0e485f0a8f96fa4c839818e1ccfdd23b6155fa883078b05601c8b121c9",
+    "val": "671af978780e8f3c0fc0352ca77fe594b29b0b96b0dc4f9595b602be49f3707f"
+  },
+  "versions": {
+    "python": "3.10.19",
+    "torch": "2.14.1+cpu",
+    "transformers": "4.57.6",
+    "sklearn": "1.7.2"
+  },
+  "train": {
+    "history": [
+      {
+        "val_accuracy": 0.8107798165137615,
+        "val_macro_f1": 0.810024044079492
+      }
+    ],
+    "best": {
+      "value": 0.8107798165137615
+    },
+    "train_time_s": 2.8459315299987793,
+    "vocab_size": 50000
+  },
+  "val": {
+    "accuracy": 0.8107798165137615,
+    "macro_f1": 0.810024044079492,
+    "n": 872,
+    "per_class": {
+      "negative": {
+        "precision": 0.8380462724935732,
+        "recall": 0.7616822429906542,
+        "f1": 0.7980416156670747,
+        "support": 428
+      },
+      "positive": {
+        "precision": 0.7888198757763976,
+        "recall": 0.8581081081081081,
+        "f1": 0.8220064724919094,
+        "support": 444
+      }
+    }
+  },
+  "timing": {
+    "train_s": 2.8459315299987793,
+    "test_inference_s": null,
+    "total_s": 3.2457146644592285
+  }
+}

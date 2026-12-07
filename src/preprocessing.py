@@ -2,19 +2,27 @@
 
 Pipeline (per dataset), driven by ``configs/*.yaml``::
 
-    data/raw/<name>/  (HF DatasetDict, written by data/scripts/download_data.py)
-        -> clean text, drop empties / duplicates / train-test leakage
-        -> stratified train/val split from the official train split (fixed split_seed)
-        -> official labelled evaluation split becomes `test`
-        -> seeded attack subset of `test`
+    data/raw/<name>/  (HF DatasetDict with roles train/[val]/test, columns text/label,
+                       written by data/scripts/download_data.py from per-role sources)
+        -> clean text, drop empties / invalid labels / duplicate train texts
+        -> report verbatim overlaps between train, val and test, and remove leaked texts
+           from train (val/test are never altered except val texts that are also in test)
+        -> val = official labelled validation split if the dataset has one, else a stratified
+           carve-out of train (fixed split_seed)
+        -> seeded attack subset of test
     data/processed/<name>/{train,val,test}.parquet, attack_subset.csv, manifest.json
+
+SST-2 split design (manifest v2): train = GLUE train (67k phrase-level examples), val = GLUE
+validation (872 sentences), test = the labelled sentence-level SST-2 test set (1,821, from
+``SetFit/sst2``; GLUE's own test labels are hidden). Val and test are full sentences, so
+selection and reporting both happen on the sentence-level distribution.
 
 Model-specific tokenization is deliberately NOT done here: each model (TF-IDF, BiLSTM vocab,
 DistilBERT/RoBERTa subword tokenizers) tokenizes at train time, so processed files stay raw text
 that attacks can perturb.
 
 Usage:
-    python -m src.preprocessing --config configs/config.yaml --datasets sst2 ag_news
+    python -m src.preprocessing --datasets sst2 ag_news --force
 """
 
 from __future__ import annotations
@@ -37,46 +45,62 @@ from models.utils import DataConfig, config_to_dict, load_config, resolve_path, 
 TEXT_COL = "text"
 LABEL_COL = "label"
 ID_COL = "orig_idx"
+ROLES: tuple[str, ...] = ("train", "val", "test")
+MANIFEST_VERSION = 2  # v1: SST-2 val carved from train, GLUE validation used as test
+
+
+@dataclass(frozen=True)
+class SplitSource:
+    """Where one split (role) comes from on the Hugging Face hub.
+
+    Attributes:
+        hf_path: Hub dataset id.
+        split: Split name in that dataset.
+        text_column: Raw text column.
+        label_column: Raw label column.
+    """
+
+    hf_path: str
+    split: str
+    text_column: str
+    label_column: str
 
 
 @dataclass(frozen=True)
 class DatasetSpec:
-    """How to fetch and interpret one HF dataset.
+    """Sources of one dataset's train / val / test roles.
 
     Attributes:
-        hf_path: Hugging Face hub id.
-        text_column: Name of the raw text column.
-        label_column: Name of the raw label column.
-        train_split: Official split used for train (+ our validation carve-out).
-        test_split: Official *labelled* split used as our test set.
+        train: Training source.
+        test: Labelled test source.
+        val: Labelled validation source, or ``None`` to carve ``val_fraction`` out of train.
         label_names: Class names, indexed by label id.
     """
 
-    hf_path: str
-    text_column: str
-    label_column: str
-    train_split: str
-    test_split: str
+    train: SplitSource
+    test: SplitSource
+    val: SplitSource | None
     label_names: tuple[str, ...]
 
+    def sources(self) -> dict[str, SplitSource]:
+        """Role -> source for every role that has an official source."""
+        out = {"train": self.train, "val": self.val, "test": self.test}
+        return {k: v for k, v in out.items() if v is not None}
 
-# SST-2's official test split has hidden labels (all -1), so the GLUE validation split (872)
-# is the standard labelled test set; our validation set is carved out of train instead.
+
 DATASET_SPECS: dict[str, DatasetSpec] = {
     "sst2": DatasetSpec(
-        hf_path="stanfordnlp/sst2",
-        text_column="sentence",
-        label_column="label",
-        train_split="train",
-        test_split="validation",
+        train=SplitSource("stanfordnlp/sst2", "train", "sentence", "label"),
+        val=SplitSource("stanfordnlp/sst2", "validation", "sentence", "label"),
+        # GLUE hides SST-2 test labels (-1); SetFit/sst2 ships the labelled sentence-level
+        # test set in the same lowercased, tokenized format.
+        test=SplitSource("SetFit/sst2", "test", "text", "label"),
         label_names=("negative", "positive"),
     ),
     "ag_news": DatasetSpec(
-        hf_path="fancyzhx/ag_news",
-        text_column="text",
-        label_column="label",
-        train_split="train",
-        test_split="test",
+        train=SplitSource("fancyzhx/ag_news", "train", "text", "label"),
+        val=None,  # no official validation split -> stratified carve-out of train
+        test=SplitSource("fancyzhx/ag_news", "test", "text", "label"),
         label_names=("World", "Sports", "Business", "Sci/Tech"),
     ),
 }
@@ -85,17 +109,22 @@ DATASET_SPECS: dict[str, DatasetSpec] = {
 _BARE_ENTITY = re.compile(r"(?<!&)#(\d+);")  # AG News: "Wall St.#39;s" (missing '&')
 _HTML_TAG = re.compile(r"<[^>]+>")
 _WHITESPACE = re.compile(r"\s+")
+# Penn-Treebank bracket tokens. SetFit's SST-2 test writes "-lrb- a -rrb-" where GLUE's train
+# has "( a )"; normalising keeps train and test in the same surface form.
+_PTB_BRACKETS = {"-lrb-": "(", "-rrb-": ")", "-lsb-": "[", "-rsb-": "]", "-lcb-": "{", "-rcb-": "}"}
+_PTB_RE = re.compile("|".join(re.escape(k) for k in _PTB_BRACKETS), flags=re.IGNORECASE)
 
 
 def clean_text(text: str) -> str:
     """Conservatively normalise one text.
 
-    Removes encoding/scraping artefacts only. Casing, punctuation, stop-words and negations are
-    kept on purpose: they carry label signal ("not good") and are exactly what attacks perturb.
+    Removes encoding/scraping/format artefacts only. Casing, punctuation, stop-words and
+    negations are kept on purpose: they carry label signal ("not good") and are exactly what
+    attacks perturb.
 
     Steps: Unicode NFKC; repair bare numeric entities (``#39;`` -> ``&#39;``); HTML-unescape;
-    strip HTML tags; turn literal backslashes (AG News line breaks) into spaces; collapse
-    whitespace.
+    strip HTML tags; PTB bracket tokens -> brackets; literal backslashes (AG News line breaks)
+    -> spaces; collapse whitespace.
 
     Args:
         text: Raw text.
@@ -107,79 +136,101 @@ def clean_text(text: str) -> str:
     text = _BARE_ENTITY.sub(r"&#\1;", text)
     text = html.unescape(text)
     text = _HTML_TAG.sub(" ", text)
+    text = _PTB_RE.sub(lambda m: _PTB_BRACKETS[m.group(0).lower()], text)
     text = text.replace("\\", " ")
     return _WHITESPACE.sub(" ", text).strip()
 
 
-def to_frame(split: Any, spec: DatasetSpec) -> pd.DataFrame:
-    """Convert one HF split into a ``(orig_idx, text, label)`` DataFrame with cleaned text.
+def to_frame(split: Any) -> pd.DataFrame:
+    """Convert one raw split (columns ``text``, ``label``) into a cleaned DataFrame.
 
     Args:
         split: A ``datasets.Dataset`` (anything with ``to_pandas``) or a DataFrame.
-        spec: The dataset spec giving column names.
 
     Returns:
         DataFrame with columns ``orig_idx``, ``text``, ``label``.
     """
     df = split if isinstance(split, pd.DataFrame) else split.to_pandas()
-    out = pd.DataFrame(
+    return pd.DataFrame(
         {
             ID_COL: np.arange(len(df)),
-            TEXT_COL: df[spec.text_column].astype(str).map(clean_text),
-            LABEL_COL: df[spec.label_column].astype(int),
+            TEXT_COL: df[TEXT_COL].astype(str).map(clean_text),
+            LABEL_COL: df[LABEL_COL].astype(int),
         }
     )
-    return out
+
+
+def _overlap(a: pd.DataFrame, b: pd.DataFrame) -> int:
+    """Number of distinct texts of ``b`` that also appear verbatim in ``a``."""
+    return int(b[TEXT_COL].drop_duplicates().isin(set(a[TEXT_COL])).sum())
 
 
 def filter_frames(
-    train: pd.DataFrame, test: pd.DataFrame, num_labels: int
-) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, int]]:
-    """Drop empty texts, invalid labels, duplicate train texts and train/test leakage.
+    train: pd.DataFrame,
+    test: pd.DataFrame,
+    num_labels: int,
+    val: pd.DataFrame | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame | None, dict[str, int]]:
+    """Drop empties / invalid labels / duplicate train texts; report and remove leakage.
 
-    Test is only filtered for empties/invalid labels (never deduplicated against train) so it
-    stays comparable with published numbers; leakage is removed from the train side.
+    Test is never deduplicated or altered beyond empties/invalid labels, so it stays comparable
+    with published numbers. Train rows whose text appears verbatim in val or test are removed
+    (leakage), and val rows that also appear in test are removed from val. Overlap counts are
+    measured after cleaning and train dedup, before removal.
 
     Args:
         train: Cleaned official train frame.
         test: Cleaned official test frame.
         num_labels: Number of valid classes; labels outside ``[0, num_labels)`` are dropped.
+        val: Cleaned official validation frame, if the dataset has one.
 
     Returns:
-        ``(train, test, stats)`` where ``stats`` counts what each step removed.
+        ``(train, test, val, stats)``; ``stats`` counts what each step found/removed.
     """
     stats: dict[str, int] = {}
 
     def _valid(df: pd.DataFrame) -> pd.Series:
         return (df[TEXT_COL].str.len() > 0) & df[LABEL_COL].between(0, num_labels - 1)
 
-    n = len(train)
-    train = train[_valid(train)]
-    stats["train_dropped_empty_or_invalid"] = n - len(train)
-
-    n = len(test)
-    test = test[_valid(test)]
-    stats["test_dropped_empty_or_invalid"] = n - len(test)
+    frames = {"train": train, "test": test} | ({"val": val} if val is not None else {})
+    for role, df in list(frames.items()):
+        n = len(df)
+        frames[role] = df[_valid(df)]
+        stats[f"{role}_dropped_empty_or_invalid"] = n - len(frames[role])
+    train, test = frames["train"], frames["test"]
+    val = frames.get("val")
 
     # Exact duplicates (SST-2 phrases repeat); keep first occurrence. A text appearing with two
     # different labels is kept once with its first label -- rare and reported in stats.
     n = len(train)
-    conflicting = train.groupby(TEXT_COL)[LABEL_COL].nunique().gt(1).sum()
+    stats["train_texts_with_conflicting_labels"] = int(
+        train.groupby(TEXT_COL)[LABEL_COL].nunique().gt(1).sum()
+    )
     train = train.drop_duplicates(subset=TEXT_COL, keep="first")
     stats["train_dropped_duplicates"] = n - len(train)
-    stats["train_texts_with_conflicting_labels"] = int(conflicting)
+
+    stats["overlap_test_in_train"] = _overlap(train, test)
+    held_out = set(test[TEXT_COL])
+    if val is not None:
+        stats["overlap_val_in_train"] = _overlap(train, val)
+        stats["overlap_test_in_val"] = _overlap(val, test)
+        n = len(val)
+        val = val[~val[TEXT_COL].isin(set(test[TEXT_COL]))]
+        stats["val_dropped_test_overlap"] = n - len(val)
+        held_out |= set(val[TEXT_COL])
 
     n = len(train)
-    train = train[~train[TEXT_COL].isin(set(test[TEXT_COL]))]
-    stats["train_dropped_test_leakage"] = n - len(train)
+    train = train[~train[TEXT_COL].isin(held_out)]
+    stats["train_dropped_eval_leakage"] = n - len(train)
 
-    return train.reset_index(drop=True), test.reset_index(drop=True), stats
+    val = val.reset_index(drop=True) if val is not None else None
+    return train.reset_index(drop=True), test.reset_index(drop=True), val, stats
 
 
 def split_train_val(
     train: pd.DataFrame, val_fraction: float, seed: int
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Stratified train/validation split.
+    """Stratified train/validation split (datasets without an official validation split).
 
     Args:
         train: Filtered training frame.
@@ -223,14 +274,16 @@ def sample_attack_subset(test: pd.DataFrame, size: int, seed: int) -> pd.DataFra
     return subset.reset_index(drop=True)
 
 
-def _sha256_of_texts(df: pd.DataFrame) -> str:
-    """Fingerprint a frame's (text, label) content, to detect silent changes between runs.
+def fingerprint(df: pd.DataFrame) -> str:
+    """SHA-256 of a frame's (label, text) content, to detect silent data changes.
+
+    Logged in the manifest and in every results JSON, so results can be tied to exact data.
 
     Args:
         df: Frame with text and label columns.
 
     Returns:
-        Hex SHA-256 digest.
+        Hex digest.
     """
     h = hashlib.sha256()
     for text, label in zip(df[TEXT_COL], df[LABEL_COL], strict=True):
@@ -259,7 +312,7 @@ def preprocess_dataset(
 
     Args:
         name: Dataset key in ``DATASET_SPECS``.
-        raw: Mapping split name -> HF Dataset (or DataFrame) with the raw columns.
+        raw: Mapping role (``train``/``val``/``test``) -> split with ``text``/``label`` columns.
         data_cfg: Data config (val fraction, split seed, subset size).
         out_dir: Output directory, e.g. ``data/processed/sst2``.
         force: Overwrite existing processed files. Off by default so the attack subset can't
@@ -270,36 +323,47 @@ def preprocess_dataset(
 
     Raises:
         FileExistsError: If outputs exist and ``force`` is False.
+        KeyError: If ``raw`` lacks a role the spec requires.
     """
     spec = DATASET_SPECS[name]
     manifest_path = out_dir / "manifest.json"
     if manifest_path.exists() and not force:
         raise FileExistsError(f"{out_dir} already processed; pass force=True / --force")
+    missing = set(spec.sources()) - set(raw)
+    if missing:
+        raise KeyError(f"raw data for {name} lacks roles {sorted(missing)}; re-run download")
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    train = to_frame(raw[spec.train_split], spec)
-    test = to_frame(raw[spec.test_split], spec)
-    train, test, stats = filter_frames(train, test, len(spec.label_names))
-    train, val = split_train_val(train, data_cfg.val_fraction, data_cfg.split_seed)
+    val_raw = to_frame(raw["val"]) if spec.val is not None else None
+    train, test, val, stats = filter_frames(
+        to_frame(raw["train"]), to_frame(raw["test"]), len(spec.label_names), val_raw
+    )
+    if val is None:
+        train, val = split_train_val(train, data_cfg.val_fraction, data_cfg.split_seed)
+        val_origin = f"stratified {data_cfg.val_fraction:g} of train (seed {data_cfg.split_seed})"
+    else:
+        val_origin = "official validation split"
     subset = sample_attack_subset(test, data_cfg.attack_subset_size, data_cfg.split_seed)
 
     frames = {"train": train, "val": val, "test": test}
-    for split_name, df in frames.items():
-        df.to_parquet(out_dir / f"{split_name}.parquet", index=False)
+    for role, df in frames.items():
+        df.to_parquet(out_dir / f"{role}.parquet", index=False)
     subset.to_csv(out_dir / "attack_subset.csv", index=False)
 
+    everything = frames | {"attack_subset": subset}
     manifest: dict[str, Any] = {
+        "manifest_version": MANIFEST_VERSION,
         "dataset": name,
-        "hf_path": spec.hf_path,
+        "sources": {role: vars(src) for role, src in spec.sources().items()},
+        "val_origin": val_origin,
         "label_names": list(spec.label_names),
         "data_config": config_to_dict(data_cfg),
         "filter_stats": stats,
-        "sizes": {k: len(v) for k, v in frames.items()} | {"attack_subset": len(subset)},
+        "sizes": {k: len(v) for k, v in everything.items()},
         "class_distribution": {
-            k: class_distribution(v, spec.label_names)
-            for k, v in (frames | {"attack_subset": subset}).items()
+            k: class_distribution(v, spec.label_names) for k, v in everything.items()
         },
-        "sha256": {k: _sha256_of_texts(v) for k, v in (frames | {"attack_subset": subset}).items()},
+        "sha256": {k: fingerprint(v) for k, v in everything.items()},
     }
     save_json(manifest, manifest_path, overwrite=True)
     return manifest
@@ -316,7 +380,7 @@ def load_processed(name: str, processed_dir: str | Path) -> dict[str, pd.DataFra
         Mapping ``train``/``val``/``test``/``attack_subset`` -> DataFrame.
     """
     d = resolve_path(processed_dir) / name
-    out = {s: pd.read_parquet(d / f"{s}.parquet") for s in ("train", "val", "test")}
+    out = {s: pd.read_parquet(d / f"{s}.parquet") for s in ROLES}
     out["attack_subset"] = pd.read_csv(d / "attack_subset.csv", keep_default_na=False)
     return out
 
@@ -332,19 +396,20 @@ def main(argv: list[str] | None = None) -> None:
     from models.utils import set_seed
 
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--config", default="configs/config.yaml")
+    parser.add_argument("--config", default="configs/distilbert_sst2.yaml")
     parser.add_argument("--datasets", nargs="+", default=None, help="default: config dataset")
     parser.add_argument("--force", action="store_true", help="overwrite processed outputs")
     args = parser.parse_args(argv)
 
     cfg = load_config(resolve_path(args.config))
-    set_seed(cfg.seed)  # nothing here uses global RNGs, but entry points always seed
+    set_seed(cfg.seeds[0])  # nothing here uses global RNGs, but entry points always seed
     names = args.datasets or [cfg.data.dataset]
     for name in names:
         raw = load_from_disk(str(resolve_path(cfg.data.raw_dir) / name))
         out_dir = resolve_path(cfg.data.processed_dir) / name
         m = preprocess_dataset(name, raw, cfg.data, out_dir, force=args.force)
-        print(f"\n=== {name} -> {out_dir}")
+        print(f"\n=== {name} -> {out_dir}  (manifest v{m['manifest_version']})")
+        print(f"val: {m['val_origin']}")
         print(f"filter: {m['filter_stats']}")
         for split, size in m["sizes"].items():
             print(f"  {split:>13}: {size:>7}  {m['class_distribution'][split]}")

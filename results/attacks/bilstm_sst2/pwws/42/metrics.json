@@ -1,0 +1,45 @@
+{
+  "model": "bilstm_sst2",
+  "attack": "pwws",
+  "seed": 42,
+  "metrics": {
+    "n": 500,
+    "n_successful": 376,
+    "n_failed": 33,
+    "n_skipped": 91,
+    "clean_accuracy": 0.818,
+    "attack_success_rate": 0.9193154034229829,
+    "accuracy_under_attack": 0.066,
+    "avg_pct_words_perturbed": 14.95915148208115,
+    "avg_num_queries": 126.9364303178484,
+    "avg_similarity": 0.8430203450645538,
+    "median_similarity": 0.8956257402896881,
+    "n_failed_budget_exhausted": 0
+  },
+  "run": {
+    "model": "bilstm_sst2",
+    "attack": "pwws",
+    "seed": 42,
+    "recipe": {
+      "name": "pwws",
+      "textattack_recipe": "PWWSRen2019"
+    },
+    "query_budget": 2000,
+    "similarity_model": "sentence-transformers/all-mpnet-base-v2",
+    "checkpoint_sha256": "9a515570d38110b385dd957e8fc4615c1688844c8b1ab18386a08b127753c164",
+    "attack_subset_sha256": "ca6dc1fd50fc7bcaea6088660755118c504ce20c1a8fb0bbd43f34a0805aafb8",
+    "textattack_version": "0.3.11"
+  },
+  "timing": {
+    "attack_s": 163.76202726364136,
+    "mean_s_per_example": 0.3275240545272827
+  },
+  "hardware": {
+    "device": null,
+    "cpu": "Intel(R) Core(TM) Ultra 7 155H",
+    "gpu": null,
+    "cpu_threads": 16,
+    "ram_gb": 15.6,
+    "platform": "Windows-10-10.0.26300-SP0"
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "param": "model.logreg.C",
+  "selection_metric": "val_accuracy",
+  "best_value": 10.0,
+  "seed": 42,
+  "hardware": {
+    "device": "cpu",
+    "cpu": "Intel(R) Core(TM) Ultra 7 155H",
+    "gpu": null,
+    "cpu_threads": 16,
+    "ram_gb": 15.6,
+    "platform": "Windows-10-10.0.26300-SP0"
+  },
+  "total_train_time_s": 14.601672172546387,
+  "base_config": {
+    "experiment_name": "tfidf_logreg_sst2",
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "data": {
+      "dataset": "sst2",
+      "raw_dir": "data/raw",
+      "processed_dir": "data/processed",
+      "max_length": 128,
+      "val_fraction": 0.1,
+      "split_seed": 1234,
+      "attack_subset_size": 500
+    },
+    "model": {
+      "type": "tfidf_logreg",
+      "name": "tfidf-logreg",
+      "tfidf": {
+        "max_features": 50000,
+        "ngram_min": 1,
+        "ngram_max": 2,
+        "min_df": 2,
+        "sublinear_tf": true,
+        "lowercase": true
+      },
+      "logreg": {
+        "C": 1.0,
+        "max_iter": 2000
+      },
+      "bilstm": null
+    },
+    "attack": {
+      "recipes": [
+        "deepwordbug",
+        "textfooler",
+        "pwws"
+      ]
+    },
+    "training": null,
+    "tuning": {
+      "param": "model.logreg.C",
+      "values": [
+        0.01,
+        0.1,
+        1.0,
+        10.0,
+        100.0
+      ]
+    }
+  },
+  "grid": [
+    {
+      "param": "model.logreg.C",
+      "value": 10.0,
+      "seed": 42,
+      "val_accuracy": 0.8222477064220184,
+      "val_macro_f1": 0.8213735837486438,
+      "best_epoch": null,
+      "train_time_s": 3.4650461673736572,
+      "hardware": "Intel(R) Core(TM) Ultra 7 155H"
+    },
+    {
+      "param": "model.logreg.C",
+      "value": 100.0,
+      "seed": 42,
+      "val_accuracy": 0.8119266055045872,
+      "val_macro_f1": 0.8107067787008064,
+      "best_epoch": null,
+      "train_time_s": 3.6835620403289795,
+      "hardware": "Intel(R) Core(TM) Ultra 7 155H"
+    },
+    {
+      "param": "model.logreg.C",
+      "value": 1.0,
+      "seed": 42,
+      "val_accuracy": 0.8107798165137615,
+      "val_macro_f1": 0.810024044079492,
+      "best_epoch": null,
+      "train_time_s": 2.8459315299987793,
+      "hardware": "Intel(R) Core(TM) Ultra 7 155H"
+    },
+    {
+      "param": "model.logreg.C",
+      "value": 0.1,
+      "seed": 42,
+      "val_accuracy": 0.783256880733945,
+      "val_macro_f1": 0.7812752573009774,
+      "best_epoch": null,
+      "train_time_s": 2.497058868408203,
+      "hardware": "Intel(R) Core(TM) Ultra 7 155H"
+    },
+    {
+      "param": "model.logreg.C",
+      "value": 0.01,
+      "seed": 42,
+      "val_accuracy": 0.5825688073394495,
+      "val_macro_f1": 0.4884707368801047,
+      "best_epoch": null,
+      "train_time_s": 2.1100735664367676,
+      "hardware": "Intel(R) Core(TM) Ultra 7 155H"
+    }
+  ]
+}

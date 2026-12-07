@@ -1,0 +1,80 @@
+{
+  "manifest_version": 2,
+  "dataset": "ag_news",
+  "sources": {
+    "train": {
+      "hf_path": "fancyzhx/ag_news",
+      "split": "train",
+      "text_column": "text",
+      "label_column": "label"
+    },
+    "test": {
+      "hf_path": "fancyzhx/ag_news",
+      "split": "test",
+      "text_column": "text",
+      "label_column": "label"
+    }
+  },
+  "val_origin": "stratified 0.1 of train (seed 1234)",
+  "label_names": [
+    "World",
+    "Sports",
+    "Business",
+    "Sci/Tech"
+  ],
+  "data_config": {
+    "dataset": "sst2",
+    "raw_dir": "data/raw",
+    "processed_dir": "data/processed",
+    "max_length": 128,
+    "val_fraction": 0.1,
+    "split_seed": 1234,
+    "attack_subset_size": 500
+  },
+  "filter_stats": {
+    "train_dropped_empty_or_invalid": 0,
+    "test_dropped_empty_or_invalid": 0,
+    "train_texts_with_conflicting_labels": 27,
+    "train_dropped_duplicates": 103,
+    "overlap_test_in_train": 6,
+    "train_dropped_eval_leakage": 6
+  },
+  "sizes": {
+    "train": 107901,
+    "val": 11990,
+    "test": 7600,
+    "attack_subset": 500
+  },
+  "class_distribution": {
+    "train": {
+      "World": 26986,
+      "Sports": 26986,
+      "Business": 26978,
+      "Sci/Tech": 26951
+    },
+    "val": {
+      "World": 2999,
+      "Sports": 2998,
+      "Business": 2998,
+      "Sci/Tech": 2995
+    },
+    "test": {
+      "World": 1900,
+      "Sports": 1900,
+      "Business": 1900,
+      "Sci/Tech": 1900
+    },
+    "attack_subset": {
+      "World": 122,
+      "Sports": 129,
+      "Business": 119,
+      "Sci/Tech": 130
+    }
+  },
+  "sha256": {
+    "train": "7df27e2c76bd53bfcf581057813013a9eafdf2275484c142818f676447891065",
+    "val": "965cb2c0dd3944a23f93ae9899ecb2da4c4668a7b12b2f1cf707da5cb893aa5a",
+    "test": "3fc8e00070a9e5b2102c7fad5f3242333e94518f3ada9817dc2445e1f9f3452f",
+    "attack_subset": "e4c112c81e48b01bc84313cce528bfb79f6831cd4c2e2d6e3167ce2bed9735cb"
+  }
+}
