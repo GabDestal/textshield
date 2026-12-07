@@ -14,7 +14,7 @@ DistilBERT/RoBERTa subword tokenizers) tokenizes at train time, so processed fil
 that attacks can perturb.
 
 Usage:
-    python -m src.preprocessing --config configs/config.yaml --datasets sst2 ag_news
+    python -m src.preprocessing --config configs/distilbert_sst2.yaml --datasets sst2 ag_news
 """
 
 from __future__ import annotations
@@ -332,13 +332,13 @@ def main(argv: list[str] | None = None) -> None:
     from models.utils import set_seed
 
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--config", default="configs/config.yaml")
+    parser.add_argument("--config", default="configs/distilbert_sst2.yaml")
     parser.add_argument("--datasets", nargs="+", default=None, help="default: config dataset")
     parser.add_argument("--force", action="store_true", help="overwrite processed outputs")
     args = parser.parse_args(argv)
 
     cfg = load_config(resolve_path(args.config))
-    set_seed(cfg.seed)  # nothing here uses global RNGs, but entry points always seed
+    set_seed(cfg.seeds[0])  # nothing here uses global RNGs, but entry points always seed
     names = args.datasets or [cfg.data.dataset]
     for name in names:
         raw = load_from_disk(str(resolve_path(cfg.data.raw_dir) / name))

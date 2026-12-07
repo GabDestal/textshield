@@ -1,0 +1,29 @@
+inherit: base_sst2.yaml
+experiment_name: bilstm_sst2
+
+model:
+  type: bilstm
+  name: bilstm
+  bilstm:
+    embedding_dim: 128     # trained from scratch (no pretrained vectors: pure "no pretraining" baseline)
+    hidden_dim: 128
+    num_layers: 1
+    dropout: 0.3
+    min_freq: 2            # vocab from TRAIN only; rarer words -> <unk>
+    max_vocab_size: 30000
+    lowercase: true
+
+training:
+  epochs: 10
+  batch_size: 64
+  eval_batch_size: 256
+  learning_rate: 1.0e-3
+  weight_decay: 0.0
+  warmup_ratio: 0.0
+  max_grad_norm: 1.0
+  evals_per_epoch: 2
+  early_stopping_patience: 4   # = 2 epochs without val improvement
+  selection_metric: accuracy
+  bucket_size_multiplier: 50
+  fp16: false
+  adversarial_training: false

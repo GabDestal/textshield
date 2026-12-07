@@ -25,7 +25,7 @@ _TODO: baselines (TF-IDF + LogReg, BiLSTM), transformers (DistilBERT, RoBERTa), 
 
 ## Training
 ```bash
-python -m src.training --config configs/config.yaml
+python -m src.training --config configs/distilbert_sst2.yaml --seed 42
 ```
 
 ## Evaluation
@@ -49,7 +49,7 @@ textshield/
 ├── models/{baseline,advanced,utils}.py
 ├── src/{preprocessing,training,attacks,defenses,evaluation,inference}.py
 ├── notebooks/{exploration,analysis}.ipynb
-├── configs/config.yaml
+├── configs/{base_sst2,tfidf_logreg_sst2,bilstm_sst2,distilbert_sst2,roberta_sst2}.yaml
 ├── tests/test_model.py
 ├── app.py
 ├── Dockerfile

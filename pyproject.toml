@@ -21,3 +21,4 @@ convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["D"]
+"*.ipynb" = ["E501", "B007"]  # long `!` shell lines; loop vars used inside `!` magics

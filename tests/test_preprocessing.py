@@ -125,7 +125,7 @@ def test_preprocess_dataset_end_to_end(tmp_path: Path) -> None:
             }
         ),
     }
-    cfg = load_config(REPO_ROOT / "configs" / "config.yaml")
+    cfg = load_config(REPO_ROOT / "configs" / "distilbert_sst2.yaml")
     data_cfg = dataclasses.replace(cfg.data, attack_subset_size=30, val_fraction=0.25)
     out = tmp_path / "ag_news"
 
@@ -161,7 +161,7 @@ def test_attack_subset_independent_of_training_seed(tmp_path: Path) -> None:
             {"sentence": [f"t {i}" for i in range(60)], "label": [i % 2 for i in range(60)]}
         ),
     }
-    cfg = load_config(REPO_ROOT / "configs" / "config.yaml")
+    cfg = load_config(REPO_ROOT / "configs" / "distilbert_sst2.yaml")
     data_cfg = dataclasses.replace(cfg.data, attack_subset_size=20)
     # Different training seeds share data_cfg.split_seed -> identical subset.
     m1 = preprocess_dataset("sst2", raw, data_cfg, tmp_path / "a")

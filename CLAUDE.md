@@ -54,6 +54,9 @@ named-entity change, semantic drift, label-preserving vs label-changing). Export
 - `app.py` — Streamlit demo (input → prediction → live attack → highlighted diff, confidence, latency, model size)
 
 ## Known pitfalls
+- SST-2 val is carved from the phrase-level GLUE train split (sub-phrases, not full sentences),
+  so it is used ONLY for early stopping / model selection / tuning. All reported numbers are on
+  test (= GLUE validation, 872 full sentences).
 - TextAttack pins/depends on specific library versions and some recipes (TextFooler's USE constraint)
   pull in tensorflow_hub. Check compatibility first; pin exact versions in requirements.txt once it works.
 - Wrap HF models with `textattack.models.wrappers.HuggingFaceModelWrapper` (or a custom wrapper for BiLSTM).

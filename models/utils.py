@@ -6,6 +6,7 @@ import dataclasses
 import json
 import os
 import random
+import types
 import typing
 from dataclasses import dataclass
 from pathlib import Path
@@ -18,6 +19,9 @@ import yaml
 REPO_ROOT: Path = Path(__file__).resolve().parents[1]
 
 T = TypeVar("T")
+
+MODEL_TYPES: tuple[str, ...] = ("tfidf_logreg", "bilstm", "hf")
+SELECTION_METRICS: tuple[str, ...] = ("accuracy", "macro_f1")
 
 
 # --------------------------------------------------------------------------- seeding
@@ -40,7 +44,7 @@ def set_seed(seed: int, deterministic: bool = False) -> None:
         torch.use_deterministic_algorithms(True, warn_only=True)
 
 
-# --------------------------------------------------------------------------- config
+# --------------------------------------------------------------------------- config schema
 @dataclass(frozen=True)
 class DataConfig:
     """Dataset and split settings.
@@ -49,7 +53,7 @@ class DataConfig:
         dataset: Dataset key, one of ``src.preprocessing.DATASET_SPECS``.
         raw_dir: Directory for raw HF datasets (relative to repo root or absolute).
         processed_dir: Directory for processed splits.
-        max_length: Max tokenizer length for transformer models.
+        max_length: Max sequence length in tokens (subwords for HF, words for BiLSTM).
         val_fraction: Fraction of the official train split held out for validation.
         split_seed: Fixed seed for the validation split and attack subset.
         attack_subset_size: Number of test examples to attack (capped at test size).
@@ -65,33 +69,128 @@ class DataConfig:
 
 
 @dataclass(frozen=True)
-class ModelConfig:
-    """Model settings.
+class TfidfConfig:
+    """TF-IDF vectorizer settings.
 
     Attributes:
-        name: HF model id or baseline name.
+        max_features: Vocabulary cap (most frequent n-grams).
+        ngram_min: Smallest n-gram order.
+        ngram_max: Largest n-gram order.
+        min_df: Minimum document frequency for an n-gram.
+        sublinear_tf: Use ``1 + log(tf)``.
+        lowercase: Lowercase before tokenizing.
     """
 
+    max_features: int
+    ngram_min: int
+    ngram_max: int
+    min_df: int
+    sublinear_tf: bool
+    lowercase: bool
+
+
+@dataclass(frozen=True)
+class LogRegConfig:
+    """Logistic regression settings.
+
+    Attributes:
+        C: Inverse L2 regularisation strength.
+        max_iter: Solver iteration cap.
+    """
+
+    C: float
+    max_iter: int
+
+
+@dataclass(frozen=True)
+class BiLSTMConfig:
+    """BiLSTM architecture and vocabulary settings.
+
+    Attributes:
+        embedding_dim: Word embedding size (trained from scratch).
+        hidden_dim: LSTM hidden size per direction.
+        num_layers: Stacked LSTM layers.
+        dropout: Dropout on embeddings and on the pooled representation.
+        min_freq: Minimum train-set frequency for a word to enter the vocabulary.
+        max_vocab_size: Vocabulary cap (including special tokens).
+        lowercase: Lowercase before tokenizing.
+    """
+
+    embedding_dim: int
+    hidden_dim: int
+    num_layers: int
+    dropout: float
+    min_freq: int
+    max_vocab_size: int
+    lowercase: bool
+
+
+@dataclass(frozen=True)
+class ModelConfig:
+    """Model settings. Exactly the sections needed by ``type`` must be present.
+
+    Attributes:
+        type: One of ``MODEL_TYPES``.
+        name: HF model id (for ``hf``) or a descriptive name.
+        tfidf: Required for ``tfidf_logreg``.
+        logreg: Required for ``tfidf_logreg``.
+        bilstm: Required for ``bilstm``.
+    """
+
+    type: str
     name: str
+    tfidf: TfidfConfig | None = None
+    logreg: LogRegConfig | None = None
+    bilstm: BiLSTMConfig | None = None
 
 
 @dataclass(frozen=True)
 class TrainingConfig:
-    """Training hyperparameters.
+    """Training hyperparameters for neural models (BiLSTM, transformers).
 
     Attributes:
-        epochs: Number of training epochs.
-        batch_size: Mini-batch size.
-        learning_rate: Optimizer learning rate.
+        epochs: Maximum number of epochs.
+        batch_size: Training mini-batch size.
+        eval_batch_size: Batch size for validation/test inference.
+        learning_rate: Peak AdamW learning rate.
         weight_decay: AdamW weight decay.
-        adversarial_training: Whether to mix adversarial examples into training.
+        warmup_ratio: Fraction of total steps with linear LR warmup.
+        max_grad_norm: Gradient clipping norm.
+        evals_per_epoch: Validation evaluations per epoch (early-stopping granularity).
+        early_stopping_patience: Stop after this many evaluations without improvement.
+        selection_metric: Validation metric used for checkpoint selection.
+        bucket_size_multiplier: Length bucketing: sort chunks of ``batch_size * k`` shuffled
+            examples by length before batching (less padding). ``1`` disables.
+        fp16: Mixed precision (only applied on CUDA).
+        adversarial_training: Mix adversarial examples into training (Phase 4).
     """
 
     epochs: int
     batch_size: int
+    eval_batch_size: int
     learning_rate: float
     weight_decay: float
+    warmup_ratio: float
+    max_grad_norm: float
+    evals_per_epoch: int
+    early_stopping_patience: int
+    selection_metric: str
+    bucket_size_multiplier: int
+    fp16: bool
     adversarial_training: bool
+
+
+@dataclass(frozen=True)
+class TuningConfig:
+    """One-dimensional hyperparameter grid, evaluated on validation only.
+
+    Attributes:
+        param: Dotted config path, e.g. ``training.learning_rate`` or ``model.logreg.C``.
+        values: Values to try.
+    """
+
+    param: str
+    values: list[float]
 
 
 @dataclass(frozen=True)
@@ -111,21 +210,24 @@ class ExperimentConfig:
 
     Attributes:
         experiment_name: Name used for ``results/<experiment_name>/``.
-        seed: Training seed.
+        seeds: Training seeds (one run each); ``--seed`` picks one.
         data: Data settings.
         model: Model settings.
-        training: Training settings.
         attack: Attack settings.
+        training: Neural training settings (required for ``bilstm`` and ``hf``).
+        tuning: Optional validation grid.
     """
 
     experiment_name: str
-    seed: int
+    seeds: list[int]
     data: DataConfig
     model: ModelConfig
-    training: TrainingConfig
     attack: AttackConfig
+    training: TrainingConfig | None = None
+    tuning: TuningConfig | None = None
 
 
+# --------------------------------------------------------------------------- config loading
 def _coerce(value: Any, expected: Any, where: str) -> Any:
     """Check (and minimally coerce) a YAML value against a dataclass field type.
 
@@ -140,11 +242,19 @@ def _coerce(value: Any, expected: Any, where: str) -> Any:
     Raises:
         TypeError: If the value does not match the expected type.
     """
+    origin = typing.get_origin(expected)
+    if origin in (typing.Union, types.UnionType):
+        args = typing.get_args(expected)
+        if value is None:
+            if type(None) in args:
+                return None
+            raise TypeError(f"{where}: may not be null")
+        (inner,) = [a for a in args if a is not type(None)]
+        return _coerce(value, inner, where)
     if dataclasses.is_dataclass(expected):
         if not isinstance(value, dict):
             raise TypeError(f"{where}: expected a mapping, got {type(value).__name__}")
         return _from_dict(expected, value, where)
-    origin = typing.get_origin(expected)
     if origin is list:
         if not isinstance(value, list):
             raise TypeError(f"{where}: expected a list, got {type(value).__name__}")
@@ -162,6 +272,8 @@ def _coerce(value: Any, expected: Any, where: str) -> Any:
 def _from_dict(cls: type[T], raw: dict[str, Any], where: str = "") -> T:
     """Recursively build a dataclass from a dict, rejecting unknown/missing keys.
 
+    Fields with a default (only the optional ``X | None`` sections) may be omitted.
+
     Args:
         cls: Target dataclass type.
         raw: Parsed YAML mapping.
@@ -175,23 +287,117 @@ def _from_dict(cls: type[T], raw: dict[str, Any], where: str = "") -> T:
         TypeError: On type mismatches.
     """
     hints = typing.get_type_hints(cls)
-    names = {f.name for f in dataclasses.fields(cls)}  # type: ignore[arg-type]
+    fields = dataclasses.fields(cls)  # type: ignore[arg-type]
+    names = {f.name for f in fields}
+    required = {f.name for f in fields if f.default is dataclasses.MISSING}
     prefix = f"{where}." if where else ""
     unknown = set(raw) - names
     if unknown:
         raise KeyError(f"Unknown config key(s): {sorted(prefix + k for k in unknown)}")
-    missing = names - set(raw)
+    missing = required - set(raw)
     if missing:
         raise KeyError(f"Missing config key(s): {sorted(prefix + k for k in missing)}")
-    kwargs = {k: _coerce(raw[k], hints[k], prefix + k) for k in names}
+    kwargs = {k: _coerce(v, hints[k], prefix + k) for k, v in raw.items()}
     return cls(**kwargs)
 
 
-def load_config(path: str | Path) -> ExperimentConfig:
-    """Load a YAML experiment config into a typed, frozen dataclass.
+def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    """Recursively merge ``override`` into a copy of ``base`` (override wins).
+
+    Args:
+        base: Parent mapping.
+        override: Child mapping.
+
+    Returns:
+        The merged mapping.
+    """
+    out = dict(base)
+    for k, v in override.items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _deep_merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def load_raw_config(path: str | Path) -> dict[str, Any]:
+    """Read a YAML config, resolving ``inherit: <relative path>`` chains.
 
     Args:
         path: Path to a YAML file.
+
+    Returns:
+        The merged raw mapping (without the ``inherit`` key).
+
+    Raises:
+        TypeError: If the top level is not a mapping.
+    """
+    path = Path(path)
+    with open(path, encoding="utf-8") as fh:
+        raw = yaml.safe_load(fh)
+    if not isinstance(raw, dict):
+        raise TypeError(f"{path}: top level must be a mapping")
+    parent = raw.pop("inherit", None)
+    if parent is not None:
+        raw = _deep_merge(load_raw_config(path.parent / parent), raw)
+    return raw
+
+
+def validate_config(cfg: ExperimentConfig) -> ExperimentConfig:
+    """Check cross-field constraints that the type schema cannot express.
+
+    Args:
+        cfg: Parsed config.
+
+    Returns:
+        The same config.
+
+    Raises:
+        ValueError: If a constraint is violated.
+    """
+    m = cfg.model
+    if m.type not in MODEL_TYPES:
+        raise ValueError(f"model.type must be one of {MODEL_TYPES}, got {m.type!r}")
+    needs = {
+        "tfidf_logreg": ("model.tfidf", "model.logreg"),
+        "bilstm": ("model.bilstm", "training"),
+        "hf": ("training",),
+    }[m.type]
+    for dotted in needs:
+        if _get_dotted(cfg, dotted) is None:
+            raise ValueError(f"model.type={m.type!r} requires `{dotted}`")
+    if cfg.training is not None and cfg.training.selection_metric not in SELECTION_METRICS:
+        raise ValueError(f"training.selection_metric must be one of {SELECTION_METRICS}")
+    if not cfg.seeds:
+        raise ValueError("seeds must not be empty")
+    if cfg.tuning is not None:
+        _get_dotted(cfg, cfg.tuning.param)  # raises if the path does not exist
+    return cfg
+
+
+def _get_dotted(obj: Any, dotted: str) -> Any:
+    """Read a nested attribute by dotted path.
+
+    Args:
+        obj: Root object.
+        dotted: Path like ``training.learning_rate``.
+
+    Returns:
+        The attribute value.
+
+    Raises:
+        AttributeError: If a path component does not exist.
+    """
+    for part in dotted.split("."):
+        obj = getattr(obj, part)
+    return obj
+
+
+def load_config(path: str | Path) -> ExperimentConfig:
+    """Load a YAML experiment config into a typed, frozen, validated dataclass.
+
+    Args:
+        path: Path to a YAML file (may use ``inherit:``).
 
     Returns:
         The parsed ``ExperimentConfig``.
@@ -199,12 +405,34 @@ def load_config(path: str | Path) -> ExperimentConfig:
     Raises:
         KeyError: If the YAML has unknown or missing keys.
         TypeError: If a value has the wrong type.
+        ValueError: If cross-field constraints fail.
     """
-    with open(path, encoding="utf-8") as fh:
-        raw = yaml.safe_load(fh)
-    if not isinstance(raw, dict):
-        raise TypeError(f"{path}: top level must be a mapping")
-    return _from_dict(ExperimentConfig, raw)
+    return validate_config(_from_dict(ExperimentConfig, load_raw_config(path)))
+
+
+def override_config(cfg: ExperimentConfig, dotted: str, value: Any) -> ExperimentConfig:
+    """Return a copy of ``cfg`` with one nested value replaced (re-validated).
+
+    Args:
+        cfg: Base config.
+        dotted: Path like ``training.learning_rate``.
+        value: New value.
+
+    Returns:
+        The new config.
+
+    Raises:
+        KeyError: If the path does not exist.
+    """
+    raw = config_to_dict(cfg)
+    node = raw
+    *parents, leaf = dotted.split(".")
+    for part in parents:
+        node = node[part]
+    if leaf not in node:
+        raise KeyError(f"Unknown config path: {dotted}")
+    node[leaf] = value
+    return validate_config(_from_dict(ExperimentConfig, raw))
 
 
 def config_to_dict(config: Any) -> dict[str, Any]:
@@ -274,3 +502,27 @@ def save_json(obj: Any, path: str | Path, overwrite: bool = False) -> Path:
     with open(path, "w", encoding="utf-8") as fh:
         json.dump(obj, fh, indent=2, ensure_ascii=False)
     return path
+
+
+def count_parameters(model: torch.nn.Module) -> int:
+    """Count trainable parameters.
+
+    Args:
+        model: A PyTorch module.
+
+    Returns:
+        Number of parameters with ``requires_grad``.
+    """
+    return sum(p.numel() for p in model.parameters() if p.requires_grad)
+
+
+def dir_size_bytes(path: str | Path) -> int:
+    """Total size of all files under a directory (checkpoint size for the report/demo).
+
+    Args:
+        path: Directory.
+
+    Returns:
+        Size in bytes.
+    """
+    return sum(f.stat().st_size for f in Path(path).rglob("*") if f.is_file())

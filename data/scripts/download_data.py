@@ -4,7 +4,7 @@ Each dataset is saved with ``DatasetDict.save_to_disk`` (Arrow format) so prepro
 it back offline and byte-identically. Prints split sizes and class distribution.
 
 Usage:
-    python -m data.scripts.download_data --config configs/config.yaml --datasets sst2 ag_news
+    python -m data.scripts.download_data --datasets sst2 ag_news
 """
 
 from __future__ import annotations
@@ -87,14 +87,14 @@ def main(argv: list[str] | None = None) -> None:
         argv: Command-line arguments (defaults to ``sys.argv``).
     """
     parser = argparse.ArgumentParser(description="Download datasets into data/raw/.")
-    parser.add_argument("--config", default="configs/config.yaml")
+    parser.add_argument("--config", default="configs/distilbert_sst2.yaml")
     parser.add_argument(
         "--datasets", nargs="+", default=list(DATASET_SPECS), choices=list(DATASET_SPECS)
     )
     args = parser.parse_args(argv)
 
     cfg = load_config(resolve_path(args.config))
-    set_seed(cfg.seed)
+    set_seed(cfg.seeds[0])
     for name in args.datasets:
         ds = download(name, cfg.data.raw_dir)
         print(format_summary(name, summarize_splits(ds, DATASET_SPECS[name])))
