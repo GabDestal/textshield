@@ -1,0 +1,16 @@
+# Pin exact versions once a working environment is confirmed (TextAttack is version-sensitive).
+torch
+transformers
+datasets
+textattack
+sentence-transformers
+scikit-learn
+numpy
+pandas
+scipy
+pyyaml
+matplotlib
+streamlit
+plotly
+pytest
+ruff

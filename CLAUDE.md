@@ -1,0 +1,68 @@
+# TextShield — instructions for Claude Code
+
+## Context
+NLP final project (CentraleSupélec, B. Dallard) — **Option 10: Adversarial Robustness for Text Classification**.
+Solo project. Graded on: implementation (30), experimentation (20), error analysis (15), report (15),
+demo (10), docs (5), Docker (5). AI-written work must be understood and defended by the author:
+**explain every non-trivial design choice in your reply so I can justify it in the report and video.**
+
+## Hard rules
+- Do NOT copy model implementations from GitHub/tutorials. Use libraries (transformers, datasets,
+  textattack, scikit-learn, sentence-transformers) and write our own glue code.
+- Python 3.10. Type hints everywhere. Google-style docstrings on every function/class. PEP8 (ruff).
+- No magic numbers: every hyperparameter lives in `configs/*.yaml`.
+- Reproducibility: call `models.utils.set_seed(seed)` at every entry point; log seed + config with results.
+- Every new module gets unit tests in `tests/`. Run `pytest -q` after each change.
+- Results go to `results/<experiment_name>/` as JSON + CSV. Never overwrite existing results.
+- Checkpoints go to `checkpoints/` (git-ignored). The `models/` folder holds CODE only.
+- Work in small steps. Stop after each phase and summarize what was done and why.
+
+## Compute budget
+Google Colab T4 (free tier). Defaults: DistilBERT, max_len 128, 2–3 epochs,
+attacks on a fixed random subset of 500–1000 test examples (same subset for every model).
+
+## Experimental design
+| Axis | Values |
+|---|---|
+| Datasets | SST-2 (binary sentiment), AG News (4-class topic) |
+| Models | TF-IDF + LogReg (baseline 1), BiLSTM or TextCNN (baseline 2), DistilBERT, RoBERTa-base |
+| Attacks | char-level: DeepWordBug · word-level: TextFooler, PWWS · sentence-level: paraphrase / back-translation |
+| Defenses | adversarial training, data augmentation (EDA / back-translation), stretch: certified (IBP) |
+
+**Ablations (≥3):** attack granularity; adversarial training on/off + ratio of adversarial examples;
+augmentation type; model capacity/pretraining.
+
+**Metrics:** clean accuracy, attack success rate, adversarial accuracy, avg % words perturbed,
+avg queries, semantic similarity (sentence-transformers cosine), macro-F1.
+
+**Significance:** 3 seeds per config, bootstrap 95% CIs, McNemar test between paired models.
+
+**Error analysis:** label ≥100 successful attacks by type (synonym swap, typo, negation/meaning flip,
+named-entity change, semantic drift, label-preserving vs label-changing). Export to CSV for manual review.
+
+## Module responsibilities
+- `data/scripts/download_data.py` — fetch datasets (HF `datasets`) into `data/raw/`
+- `src/preprocessing.py` — cleaning, tokenization, splits → `data/processed/`
+- `models/baseline.py` — TF-IDF+LogReg, BiLSTM/TextCNN
+- `models/advanced.py` — transformer classifiers (HF wrappers)
+- `models/utils.py` — seeds, config loading, device, I/O helpers
+- `src/training.py` — training loops (clean + adversarial training)
+- `src/attacks.py` — TextAttack recipes + custom sentence-level attack
+- `src/defenses.py` — adversarial training data generation, augmentation
+- `src/evaluation.py` — metrics, bootstrap CIs, McNemar, error-analysis export
+- `src/inference.py` — load model, predict, used by `app.py`
+- `app.py` — Streamlit demo (input → prediction → live attack → highlighted diff, confidence, latency, model size)
+
+## Known pitfalls
+- TextAttack pins/depends on specific library versions and some recipes (TextFooler's USE constraint)
+  pull in tensorflow_hub. Check compatibility first; pin exact versions in requirements.txt once it works.
+- Wrap HF models with `textattack.models.wrappers.HuggingFaceModelWrapper` (or a custom wrapper for BiLSTM).
+
+## Roadmap
+- [ ] Phase 1 — data download + preprocessing + tests
+- [ ] Phase 2 — baselines (TF-IDF+LR, BiLSTM) + DistilBERT fine-tuning, clean accuracy
+- [ ] Phase 3 — attacks on all models, robustness table
+- [ ] Phase 4 — defenses + ablations, 3 seeds, significance tests
+- [ ] Phase 5 — error analysis export + notebooks/analysis.ipynb
+- [ ] Phase 6 — Streamlit demo + Dockerfile verified
+- [ ] Phase 7 — README completion, report figures
