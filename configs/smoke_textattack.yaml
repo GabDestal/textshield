@@ -1,0 +1,8 @@
+# Environment check (Phase 1): one TextFooler attack on a handful of SST-2 examples.
+# Uses a public fine-tuned SST-2 checkpoint because our own models are trained in Phase 2.
+seed: 42
+dataset: sst2
+processed_dir: data/processed
+model_name: distilbert-base-uncased-finetuned-sst-2-english
+recipe: textfooler
+num_examples: 5

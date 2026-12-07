@@ -1,16 +1,35 @@
-# Pin exact versions once a working environment is confirmed (TextAttack is version-sensitive).
-torch
-transformers
-datasets
-textattack
-sentence-transformers
-scikit-learn
-numpy
-pandas
-scipy
-pyyaml
-matplotlib
-streamlit
-plotly
-pytest
-ruff
+# Verified working together on Python 3.10 (Phase 1: TextFooler smoke test passes).
+# torch is installed separately (CPU wheel in Docker, CUDA build preinstalled on Colab):
+#   pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+torch==2.14.1
+
+# Core ML / NLP
+transformers==4.57.6        # <5: flair (TextAttack dep) still imports APIs removed in v5
+tokenizers==0.22.2
+huggingface-hub==0.36.2
+datasets==5.0.1
+sentence-transformers==5.7.0
+scikit-learn==1.7.2
+numpy==2.2.6
+pandas==2.3.3
+pyarrow==25.0.1
+scipy==1.15.3
+pyyaml==6.0.4
+
+# Attacks. TextAttack's transitive deps are pinned explicitly: unconstrained, the resolver
+# backtracks to flair 0.6 (broken with modern transformers) and sentencepiece 0.1.95 (no wheel).
+textattack==0.3.11
+flair==0.15.1
+sentencepiece==0.2.3
+tensorflow==2.22.0          # TextFooler's Universal Sentence Encoder constraint
+tensorflow-hub==0.16.1
+tf-keras==2.22.0
+
+# Demo / plots
+streamlit==1.65.0
+plotly==7.2.0
+matplotlib==3.10.9
+
+# Dev
+pytest==9.2.0
+ruff==0.17.6

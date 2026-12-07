@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# data and model artefacts (reproducible from scripts)
+data/raw/
+data/processed/
+checkpoints/
