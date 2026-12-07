@@ -1,0 +1,101 @@
+{
+  "param": "training.learning_rate",
+  "selection_metric": "val_accuracy",
+  "best_value": 2e-05,
+  "seed": 42,
+  "hardware": {
+    "device": "cuda",
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+    "gpu": "Tesla T4",
+    "cpu_threads": 2,
+    "ram_gb": 31.3,
+    "platform": "Linux-6.18.55+-x86_64-with-glibc2.39"
+  },
+  "total_train_time_s": 943.3830795288086,
+  "base_config": {
+    "experiment_name": "distilbert_sst2",
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "data": {
+      "dataset": "sst2",
+      "raw_dir": "data/raw",
+      "processed_dir": "data/processed",
+      "max_length": 128,
+      "val_fraction": 0.1,
+      "split_seed": 1234,
+      "attack_subset_size": 500
+    },
+    "model": {
+      "type": "hf",
+      "name": "distilbert-base-uncased",
+      "tfidf": null,
+      "logreg": null,
+      "bilstm": null
+    },
+    "attack": {
+      "recipes": [
+        "deepwordbug",
+        "textfooler",
+        "pwws"
+      ]
+    },
+    "training": {
+      "epochs": 3,
+      "batch_size": 32,
+      "eval_batch_size": 128,
+      "learning_rate": 2e-05,
+      "weight_decay": 0.01,
+      "warmup_ratio": 0.1,
+      "max_grad_norm": 1.0,
+      "evals_per_epoch": 2,
+      "early_stopping_patience": 6,
+      "selection_metric": "accuracy",
+      "bucket_size_multiplier": 50,
+      "fp16": true,
+      "adversarial_training": false
+    },
+    "tuning": {
+      "param": "training.learning_rate",
+      "values": [
+        2e-05,
+        3e-05,
+        5e-05
+      ]
+    }
+  },
+  "grid": [
+    {
+      "param": "training.learning_rate",
+      "value": 2e-05,
+      "seed": 42,
+      "val_accuracy": 0.9105504587155964,
+      "val_macro_f1": 0.9105499881638128,
+      "best_epoch": 1.0,
+      "train_time_s": 314.6331193447113,
+      "hardware": "Tesla T4"
+    },
+    {
+      "param": "training.learning_rate",
+      "value": 5e-05,
+      "seed": 42,
+      "val_accuracy": 0.9105504587155964,
+      "val_macro_f1": 0.9105203334175297,
+      "best_epoch": 2.0,
+      "train_time_s": 314.7033543586731,
+      "hardware": "Tesla T4"
+    },
+    {
+      "param": "training.learning_rate",
+      "value": 3e-05,
+      "seed": 42,
+      "val_accuracy": 0.9094036697247706,
+      "val_macro_f1": 0.9093692235838942,
+      "best_epoch": 2.0,
+      "train_time_s": 314.0466058254242,
+      "hardware": "Tesla T4"
+    }
+  ]
+}

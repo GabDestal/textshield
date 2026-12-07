@@ -1,0 +1,5 @@
+roberta_sst2 seed=44
+accuracy=0.9517 macro_f1=0.9516 n=1821
+       class precision    recall        f1  support
+    negative    0.9758    0.9265    0.9505      912
+    positive    0.9298    0.9769    0.9528      909

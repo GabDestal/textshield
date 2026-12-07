@@ -1,0 +1,4 @@
+param,value,seed,val_accuracy,val_macro_f1,best_epoch,train_time_s,hardware
+training.learning_rate,2e-05,42,0.9105504587155964,0.9105499881638128,1.0,314.6331193447113,Tesla T4
+training.learning_rate,5e-05,42,0.9105504587155964,0.9105203334175297,2.0,314.7033543586731,Tesla T4
+training.learning_rate,3e-05,42,0.9094036697247706,0.9093692235838942,2.0,314.0466058254242,Tesla T4
