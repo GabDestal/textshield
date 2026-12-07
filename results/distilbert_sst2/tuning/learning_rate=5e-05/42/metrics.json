@@ -1,0 +1,172 @@
+{
+  "experiment_name": "distilbert_sst2",
+  "seed": 42,
+  "config": {
+    "experiment_name": "distilbert_sst2",
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "data": {
+      "dataset": "sst2",
+      "raw_dir": "data/raw",
+      "processed_dir": "data/processed",
+      "max_length": 128,
+      "val_fraction": 0.1,
+      "split_seed": 1234,
+      "attack_subset_size": 500
+    },
+    "model": {
+      "type": "hf",
+      "name": "distilbert-base-uncased",
+      "tfidf": null,
+      "logreg": null,
+      "bilstm": null
+    },
+    "attack": {
+      "recipes": [
+        "deepwordbug",
+        "textfooler",
+        "pwws"
+      ]
+    },
+    "training": {
+      "epochs": 3,
+      "batch_size": 32,
+      "eval_batch_size": 128,
+      "learning_rate": 5e-05,
+      "weight_decay": 0.01,
+      "warmup_ratio": 0.1,
+      "max_grad_norm": 1.0,
+      "evals_per_epoch": 2,
+      "early_stopping_patience": 6,
+      "selection_metric": "accuracy",
+      "bucket_size_multiplier": 50,
+      "fp16": true,
+      "adversarial_training": false
+    },
+    "tuning": {
+      "param": "training.learning_rate",
+      "values": [
+        2e-05,
+        3e-05,
+        5e-05
+      ]
+    }
+  },
+  "model_type": "hf",
+  "num_parameters": 66955010,
+  "checkpoint_bytes": 268777803,
+  "checkpoint_dir": "/tmp/tuning_checkpoints/distilbert_sst2/tuning/learning_rate=5e-05/42",
+  "device": "cuda",
+  "hardware": {
+    "device": "cuda",
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+    "gpu": "Tesla T4",
+    "cpu_threads": 2,
+    "ram_gb": 31.3,
+    "platform": "Linux-6.18.55+-x86_64-with-glibc2.39"
+  },
+  "data_sha256": {
+    "train": "b7620b0e485f0a8f96fa4c839818e1ccfdd23b6155fa883078b05601c8b121c9",
+    "val": "671af978780e8f3c0fc0352ca77fe594b29b0b96b0dc4f9595b602be49f3707f"
+  },
+  "versions": {
+    "python": "3.13.16",
+    "torch": "2.11.0+cu130",
+    "transformers": "4.57.6",
+    "sklearn": "1.7.2"
+  },
+  "train": {
+    "history": [
+      {
+        "epoch": 0.5,
+        "step": 1047,
+        "train_loss": 0.31196732705934,
+        "val_accuracy": 0.8761467889908257,
+        "val_macro_f1": 0.875389012384884,
+        "lr": 4.6294658648744256e-05,
+        "elapsed_s": 52.2864043712616
+      },
+      {
+        "epoch": 1.0,
+        "step": 2094,
+        "train_loss": 0.19330124745595534,
+        "val_accuracy": 0.8944954128440367,
+        "val_macro_f1": 0.8944954128440367,
+        "lr": 3.703572691899541e-05,
+        "elapsed_s": 104.61089634895325
+      },
+      {
+        "epoch": 1.5,
+        "step": 3141,
+        "train_loss": 0.11754049982545575,
+        "val_accuracy": 0.9048165137614679,
+        "val_macro_f1": 0.904815387144501,
+        "lr": 2.7776795189246552e-05,
+        "elapsed_s": 157.2575125694275
+      },
+      {
+        "epoch": 2.0,
+        "step": 4188,
+        "train_loss": 0.11574129221063381,
+        "val_accuracy": 0.9105504587155964,
+        "val_macro_f1": 0.9105203334175297,
+        "lr": 1.8517863459497705e-05,
+        "elapsed_s": 209.93048095703125
+      },
+      {
+        "epoch": 2.5,
+        "step": 5235,
+        "train_loss": 0.06276262515509606,
+        "val_accuracy": 0.9105504587155964,
+        "val_macro_f1": 0.9105033790185056,
+        "lr": 9.258931729748852e-06,
+        "elapsed_s": 262.4655599594116
+      },
+      {
+        "epoch": 3.0,
+        "step": 6282,
+        "train_loss": 0.06582928007582439,
+        "val_accuracy": 0.9048165137614679,
+        "val_macro_f1": 0.9046960653022097,
+        "lr": 0.0,
+        "elapsed_s": 314.7033076286316
+      }
+    ],
+    "best": {
+      "value": 0.9105504587155964,
+      "step": 4188,
+      "epoch": 2.0
+    },
+    "steps": 6282,
+    "planned_steps": 6282,
+    "stopped_early": false,
+    "train_time_s": 314.7033543586731
+  },
+  "val": {
+    "accuracy": 0.9105504587155964,
+    "macro_f1": 0.9105203334175297,
+    "n": 872,
+    "per_class": {
+      "negative": {
+        "precision": 0.9088785046728972,
+        "recall": 0.9088785046728972,
+        "f1": 0.9088785046728972,
+        "support": 428
+      },
+      "positive": {
+        "precision": 0.9121621621621622,
+        "recall": 0.9121621621621622,
+        "f1": 0.9121621621621622,
+        "support": 444
+      }
+    }
+  },
+  "timing": {
+    "train_s": 314.7033543586731,
+    "test_inference_s": null,
+    "total_s": 316.4000446796417
+  }
+}
