@@ -42,6 +42,7 @@ import pandas as pd
 
 from models.utils import (
     AttackSuiteConfig,
+    ExperimentConfig,
     RecipeConfig,
     hardware_info,
     load_attack_config,
@@ -175,6 +176,39 @@ def result_record(
         "time_s": time_s,
     }
     return rec
+
+
+def clean_check(
+    probs: np.ndarray, labels: np.ndarray, attacked: np.ndarray, tie_tolerance: float
+) -> dict[str, Any]:
+    """Check that TextAttack attacked exactly the examples our classifier gets right.
+
+    The attacked wrapper must be the evaluated model. Disagreements are tolerated only on
+    numerical near-ties (GPU batching/padding differs between the two code paths).
+
+    Args:
+        probs: ``[n, k]`` probabilities from the classifier's own inference path.
+        labels: Gold labels.
+        attacked: Whether TextAttack attacked each example (i.e. found it correct).
+        tie_tolerance: Max top-2 margin for a tolerated disagreement.
+
+    Returns:
+        ``{"direct_accuracy", "n_disagreements"}``.
+
+    Raises:
+        RuntimeError: On a disagreement that is not a near-tie.
+    """
+    correct = probs.argmax(axis=1) == labels
+    top2 = np.sort(probs, axis=1)[:, -2:]
+    margin = top2[:, 1] - top2[:, 0]
+    disagree = correct != attacked
+    bad = np.flatnonzero(disagree & (margin >= tie_tolerance))
+    if len(bad):
+        raise RuntimeError(
+            f"TextAttack and the classifier disagree on {len(bad)} clear-cut examples "
+            f"(subset rows {bad[:10].tolist()}): the wrapper is not the evaluated model"
+        )
+    return {"direct_accuracy": float(correct.mean()), "n_disagreements": int(disagree.sum())}
 
 
 def _read_partial(path: Path) -> list[dict[str, Any]]:
@@ -315,8 +349,7 @@ def _finalize(
         The metrics dict.
 
     Raises:
-        RuntimeError: If TextAttack's skip count disagrees with the classifier's own clean
-            predictions (would mean the wrapper is not the evaluated model).
+        RuntimeError: Via :func:`clean_check`.
     """
     df = pd.DataFrame(records).sort_values("subset_idx", kind="stable").reset_index(drop=True)
     if list(df["subset_idx"]) != list(range(len(subset))):
@@ -332,13 +365,12 @@ def _finalize(
         df.loc[succ, "original_text"].tolist(), df.loc[succ, "perturbed_text"].tolist()
     )
     metrics = attack_metrics(df)
-    clean = float(
-        (classifier.predict(subset[TEXT_COL].tolist()) == subset[LABEL_COL].to_numpy()).mean()
+    metrics["clean_check"] = clean_check(
+        classifier.predict_proba(subset[TEXT_COL].tolist()),
+        subset[LABEL_COL].to_numpy(),
+        (df["result"] != SKIPPED).to_numpy(),
+        suite.tie_tolerance,
     )
-    if abs(clean - metrics["clean_accuracy"]) > 1e-9:
-        raise RuntimeError(
-            f"clean accuracy {clean:.4f} != 1 - skipped/n {metrics['clean_accuracy']:.4f}"
-        )
     out = {
         "model": run_info["model"],
         "attack": run_info["attack"],
@@ -400,6 +432,40 @@ def make_run_info(
     }
 
 
+def run_plan(
+    configs: Sequence[ExperimentConfig],
+    seeds: Sequence[int] | None,
+    attacks: Sequence[str] | None,
+) -> list[tuple[int, ExperimentConfig, str]]:
+    """Order runs seed-major: every model x attack for the first seed, then the next seed.
+
+    A partial run then still covers every model x attack (one seed each) instead of a few
+    models with all seeds.
+
+    Args:
+        configs: Model experiment configs.
+        seeds: Seeds to run (default: the configs' seeds, which must agree).
+        attacks: Recipe names (default: each config's ``attack.recipes``).
+
+    Returns:
+        ``(seed, config, attack)`` triples in run order.
+
+    Raises:
+        ValueError: If no seeds are given and the configs disagree on them.
+    """
+    if seeds is None:
+        all_seeds = {tuple(c.seeds) for c in configs}
+        if len(all_seeds) != 1:
+            raise ValueError(f"Configs disagree on seeds {all_seeds}; pass --seeds")
+        seeds = list(all_seeds.pop())
+    return [
+        (seed, cfg, name)
+        for seed in seeds
+        for cfg in configs
+        for name in (attacks or cfg.attack.recipes)
+    ]
+
+
 def main(argv: list[str] | None = None) -> None:
     """CLI entry point.
 
@@ -407,7 +473,7 @@ def main(argv: list[str] | None = None) -> None:
         argv: Command-line arguments (defaults to ``sys.argv``).
     """
     parser = argparse.ArgumentParser(description="Attack trained models on the attack subset.")
-    parser.add_argument("--config", required=True, help="model experiment config")
+    parser.add_argument("--config", nargs="+", required=True, help="model experiment config(s)")
     parser.add_argument("--attack-config", default="configs/attacks.yaml")
     parser.add_argument("--attacks", nargs="+", default=None, help="default: config's recipes")
     parser.add_argument("--seeds", nargs="+", type=int, default=None, help="default: all")
@@ -417,28 +483,38 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--max-new", type=int, default=None, help="smoke test: N new examples")
     args = parser.parse_args(argv)
 
-    cfg = load_config(resolve_path(args.config))
+    configs = [load_config(resolve_path(c)) for c in args.config]
     suite = load_attack_config(resolve_path(args.attack_config))
-    names = args.attacks or cfg.attack.recipes
-    subset = load_processed(cfg.data.dataset, cfg.data.processed_dir)["attack_subset"]
-    assert set(subset[LABEL_COL]) <= set(range(len(DATASET_SPECS[cfg.data.dataset].label_names)))
-    for seed in args.seeds or cfg.seeds:
-        set_seed(seed)
+    plan = run_plan(configs, args.seeds, args.attacks)
+    for _, _cfg, name in plan:
+        suite.recipe(name)  # fail before any work on an unknown recipe
+    loaded: tuple[str, int] | None = None
+    classifier: TextClassifier | None = None
+    for k, (seed, cfg, name) in enumerate(plan, 1):
+        subset = load_processed(cfg.data.dataset, cfg.data.processed_dir)["attack_subset"]
+        labels = set(range(len(DATASET_SPECS[cfg.data.dataset].label_names)))
+        if not set(subset[LABEL_COL]) <= labels:
+            raise ValueError(f"attack subset labels outside {labels}")
         ckpt_dir = resolve_path(args.checkpoint_root) / cfg.experiment_name / str(seed)
-        classifier = load_classifier(ckpt_dir, device=args.device)
-        for name in names:
-            recipe = suite.recipe(name)
-            out_dir = resolve_path(args.results_root) / "attacks" / cfg.experiment_name / name
-            run_attack(
-                classifier,
-                subset,
-                recipe,
-                suite,
-                seed,
-                out_dir / str(seed),
-                make_run_info(cfg.experiment_name, recipe, suite, seed, ckpt_dir, subset),
-                max_new=args.max_new,
-            )
+        if loaded != (cfg.experiment_name, seed):  # one model in memory at a time
+            classifier = None
+            set_seed(seed)
+            classifier = load_classifier(ckpt_dir, device=args.device)
+            loaded = (cfg.experiment_name, seed)
+        assert classifier is not None
+        recipe = suite.recipe(name)
+        print(f"=== run {k}/{len(plan)}: {cfg.experiment_name} {name} seed {seed}", flush=True)
+        out_dir = resolve_path(args.results_root) / "attacks" / cfg.experiment_name / name
+        run_attack(
+            classifier,
+            subset,
+            recipe,
+            suite,
+            seed,
+            out_dir / str(seed),
+            make_run_info(cfg.experiment_name, recipe, suite, seed, ckpt_dir, subset),
+            max_new=args.max_new,
+        )
 
 
 if __name__ == "__main__":

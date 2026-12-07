@@ -175,13 +175,39 @@ def collect_attack_runs(attack_root: str | Path) -> pd.DataFrame:
         attack_root: Usually ``results/attacks``.
 
     Returns:
-        Columns ``model``, ``attack``, ``seed`` plus every metric of :func:`attack_metrics`.
+        Columns ``model``, ``attack``, ``seed``, ``query_budget``, ``attack_subset_sha256``
+        plus every scalar metric of :func:`attack_metrics`.
     """
     rows = []
     for path in sorted(Path(attack_root).glob("*/*/*/metrics.json")):
         m = json.loads(path.read_text(encoding="utf-8"))
-        rows.append({"model": m["model"], "attack": m["attack"], "seed": m["seed"]} | m["metrics"])
+        run = m.get("run", {})
+        rows.append(
+            {
+                "model": m["model"],
+                "attack": m["attack"],
+                "seed": m["seed"],
+                "query_budget": run.get("query_budget"),
+                "attack_subset_sha256": run.get("attack_subset_sha256"),
+            }
+            | {k: v for k, v in m["metrics"].items() if not isinstance(v, dict)}
+        )
     return pd.DataFrame(rows)
+
+
+def check_comparable(runs: pd.DataFrame) -> None:
+    """Refuse to tabulate runs that did not face the same budget and the same examples.
+
+    Args:
+        runs: Output of :func:`collect_attack_runs`.
+
+    Raises:
+        ValueError: If query budgets or attack subsets differ between runs.
+    """
+    for col in ("query_budget", "attack_subset_sha256"):
+        values = set(runs[col].dropna())
+        if len(values) > 1 or runs[col].isna().any():
+            raise ValueError(f"Runs are not comparable: {col} = {sorted(map(str, values))}")
 
 
 def robustness_table(runs: pd.DataFrame) -> pd.DataFrame:
@@ -219,6 +245,7 @@ def main(argv: list[str] | None = None) -> None:
 
     root = resolve_path(args.attack_root)
     runs = collect_attack_runs(root)
+    check_comparable(runs)
     table = robustness_table(runs)
     runs.to_csv(root / "robustness_runs.csv", index=False)
     table.to_csv(root / "robustness_table.csv", index=False)

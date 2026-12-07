@@ -14,6 +14,11 @@ model_batch_size: 128
 # stops between two examples; re-running the same command resumes from examples.partial.jsonl.
 time_limit_s: 5400
 
+# Clean-accuracy cross-check: TextAttack's skip decisions must equal our classifier's own
+# predictions. On GPU the two paths batch/pad differently, so a prediction whose top-2
+# probability margin is below this can legitimately flip; any other disagreement is an error.
+tie_tolerance: 1.0e-3
+
 recipes:
   - name: deepwordbug          # character level: swap/substitute/delete/insert letters
     textattack_recipe: DeepWordBugGao2018
