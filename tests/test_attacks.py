@@ -258,6 +258,28 @@ def test_run_all_continues_after_a_failed_run(tmp_path: Path) -> None:
     assert ran[1] == (42, "pwws")
 
 
+def test_ensure_nltk_resources_downloads_only_missing(monkeypatch: pytest.MonkeyPatch) -> None:
+    import nltk
+
+    from src.attacks import ensure_nltk_resources
+
+    present = {"taggers/a"}
+
+    def find(path: str) -> str:
+        if path not in present:
+            raise LookupError(path)
+        return path
+
+    calls = []
+    monkeypatch.setattr(nltk.data, "find", find)
+    monkeypatch.setattr(nltk, "download", lambda pkg, quiet: calls.append(pkg) or True)
+    assert ensure_nltk_resources([("taggers/a", "a"), ("taggers/b", "b")]) == ["b"]
+    assert calls == ["b"]
+    monkeypatch.setattr(nltk, "download", lambda pkg, quiet: False)  # offline
+    with pytest.raises(RuntimeError, match="'b'"):
+        ensure_nltk_resources([("taggers/b", "b")])
+
+
 def test_keep_tensorflow_on_cpu() -> None:
     tf = pytest.importorskip("tensorflow")
     from src.attacks import keep_tensorflow_on_cpu

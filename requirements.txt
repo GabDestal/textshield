@@ -21,6 +21,7 @@ pyyaml==6.0.4
 textattack==0.3.11
 flair==0.15.1
 sentencepiece==0.2.3
+nltk==3.10.4                # POS tagger data for TextFooler (see src.attacks.NLTK_RESOURCES)
 tensorflow==2.22.0          # TextFooler's Universal Sentence Encoder constraint
 tensorflow-hub==0.16.1
 tf-keras==2.22.0
