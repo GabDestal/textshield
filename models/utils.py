@@ -263,6 +263,8 @@ class AttackSuiteConfig:
         query_budget: Max model queries per attacked example.
         model_batch_size: Texts per model call inside TextAttack.
         time_limit_s: Wall-clock cap per run invocation (the run resumes on re-run).
+        tie_tolerance: Top-2 probability margin below which a clean prediction may differ
+            between our classifier and TextAttack's wrapper (numerical near-tie).
         recipes: Available recipes.
         similarity: Similarity metric settings.
     """
@@ -270,6 +272,7 @@ class AttackSuiteConfig:
     query_budget: int
     model_batch_size: int
     time_limit_s: float
+    tie_tolerance: float
     recipes: list[RecipeConfig]
     similarity: SimilarityConfig
 

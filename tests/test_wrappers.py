@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import numpy as np
@@ -12,7 +13,7 @@ from textattack.models.wrappers import HuggingFaceModelWrapper, ModelWrapper
 
 from models.advanced import build_hf_classifier
 from models.baseline import BiLSTMClassifier, Vocab, build_tfidf_logreg
-from models.utils import REPO_ROOT, BiLSTMConfig, LogRegConfig, TfidfConfig
+from models.utils import REPO_ROOT, BiLSTMConfig, LogRegConfig, TfidfConfig, load_config
 from src.inference import (
     BiLSTMTextClassifier,
     HFTextClassifier,
@@ -71,17 +72,31 @@ def test_hf_wrapper(toy_splits: dict[str, pd.DataFrame], tiny_hf_dir: Path) -> N
 
 
 def _trained_checkpoints() -> list[Path]:
-    root = REPO_ROOT / "checkpoints"
+    """Real checkpoints to test.
+
+    ``TEXTSHIELD_CHECKPOINT_ROOT`` overrides ``checkpoints/`` (e.g. a Kaggle input folder).
+    ``TEXTSHIELD_REQUIRE_MODELS=distilbert_sst2,roberta_sst2`` tests every seed of those models
+    and makes them required: a missing checkpoint fails instead of being silently skipped.
+    """
+    root = Path(os.environ.get("TEXTSHIELD_CHECKPOINT_ROOT", REPO_ROOT / "checkpoints"))
+    required = [m for m in os.environ.get("TEXTSHIELD_REQUIRE_MODELS", "").split(",") if m]
+    if required:
+        return [
+            root / m / str(seed)
+            for m in required
+            for seed in load_config(REPO_ROOT / "configs" / f"{m}.yaml").seeds
+        ]
     names = ["tfidf_logreg_sst2", "bilstm_sst2", "distilbert_sst2", "roberta_sst2"]
     return [root / n / "42" for n in names if (root / n / "42" / "meta.json").exists()]
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("ckpt", _trained_checkpoints(), ids=lambda p: p.parent.name)
+@pytest.mark.parametrize("ckpt", _trained_checkpoints(), ids=lambda p: f"{p.parent.name}-{p.name}")
 def test_wrappers_on_real_checkpoints(ckpt: Path) -> None:
     """On trained SST-2 models: 5 attack-subset examples through wrapper == classifier."""
     from src.preprocessing import load_processed
 
+    assert (ckpt / "meta.json").exists(), f"missing checkpoint {ckpt}"
     texts = load_processed("sst2", "data/processed")["attack_subset"]["text"].head(5).tolist()
     clf = load_classifier(ckpt, device="cpu")
     _check(build_model_wrapper(clf), clf, texts)

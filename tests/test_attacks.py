@@ -176,8 +176,11 @@ def test_robustness_table_mean_std(tmp_path: Path) -> None:
         d = tmp_path / "m" / "pwws" / str(seed)
         d.mkdir(parents=True)
         metrics = attack_metrics(_records()) | {"accuracy_under_attack": acc}
+        run = {"query_budget": 2000, "attack_subset_sha256": "x"}
         (d / "metrics.json").write_text(
-            json.dumps({"model": "m", "attack": "pwws", "seed": seed, "metrics": metrics})
+            json.dumps(
+                {"model": "m", "attack": "pwws", "seed": seed, "metrics": metrics, "run": run}
+            )
         )
     table = robustness_table(collect_attack_runs(tmp_path))
     row = table.iloc[0]
@@ -204,3 +207,72 @@ def test_real_recipes_on_real_checkpoint(name: str, tmp_path: Path) -> None:
     info = {"model": "tfidf", "attack": name, "seed": 42}
     out = run_attack(clf, rows, SUITE.recipe(name), SUITE, 42, tmp_path, info, fake_similarity)
     assert out is not None and out["metrics"]["n"] == 2
+
+
+def test_clean_check_tolerates_only_near_ties() -> None:
+    from src.attacks import clean_check
+
+    probs = np.array([[0.9, 0.1], [0.4999, 0.5001], [0.2, 0.8]])
+    labels = np.array([0, 1, 1])
+    # Row 1 is a near-tie: TextAttack skipped it (wrong) while we call it correct -> tolerated.
+    out = clean_check(probs, labels, np.array([True, False, True]), tie_tolerance=1e-3)
+    assert out == {"direct_accuracy": 1.0, "n_disagreements": 1}
+    with pytest.raises(RuntimeError, match="clear-cut"):
+        clean_check(probs, labels, np.array([False, True, True]), tie_tolerance=1e-3)
+
+
+def test_run_plan_is_seed_major(tmp_path: Path) -> None:
+    from src.attacks import run_plan
+
+    a = make_config(tmp_path, "tfidf_logreg_sst2.yaml")
+    b = make_config(tmp_path, "bilstm_sst2.yaml")
+    plan = [(s, c.experiment_name, n) for s, c, n in run_plan([a, b], None, ["pwws", "textfooler"])]
+    assert plan[:4] == [
+        (42, "tfidf_logreg_sst2", "pwws"),
+        (42, "tfidf_logreg_sst2", "textfooler"),
+        (42, "bilstm_sst2", "pwws"),
+        (42, "bilstm_sst2", "textfooler"),
+    ]
+    assert [s for s, _, _ in plan] == [42] * 4 + [43] * 4 + [44] * 4
+    odd = make_config(tmp_path, "bilstm_sst2.yaml", {"seeds": [1, 2, 3]})
+    with pytest.raises(ValueError, match="disagree"):
+        run_plan([a, odd], None, None)
+    assert {s for s, _, _ in run_plan([a, odd], [7], None)} == {7}
+
+
+def test_run_all_continues_after_a_failed_run(tmp_path: Path) -> None:
+    from src.attacks import run_all, run_plan
+
+    a = make_config(tmp_path, "tfidf_logreg_sst2.yaml")
+    plan = run_plan([a], [42, 43], ["deepwordbug", "textfooler", "pwws"])
+    ran = []
+
+    def run_one(seed: int, cfg: object, name: str) -> None:
+        if name == "textfooler" and seed == 42:
+            raise OSError("USE download failed")
+        ran.append((seed, name))
+
+    failed = run_all(plan, run_one)
+    assert failed == ["tfidf_logreg_sst2/textfooler/42"]
+    assert len(ran) == len(plan) - 1  # every other run still happened, in plan order
+    assert ran[1] == (42, "pwws")
+
+
+def test_keep_tensorflow_on_cpu() -> None:
+    tf = pytest.importorskip("tensorflow")
+    from src.attacks import keep_tensorflow_on_cpu
+
+    keep_tensorflow_on_cpu()
+    assert tf.config.get_visible_devices("GPU") == []
+    assert tf.reduce_sum(tf.ones(3)).numpy() == 3  # TensorFlow still works, on CPU
+
+
+def test_check_comparable_rejects_mixed_budgets() -> None:
+    from src.evaluation import check_comparable
+
+    ok = pd.DataFrame({"query_budget": [2000, 2000], "attack_subset_sha256": ["a", "a"]})
+    check_comparable(ok)
+    with pytest.raises(ValueError, match="query_budget"):
+        check_comparable(ok.assign(query_budget=[2000, 100]))
+    with pytest.raises(ValueError, match="attack_subset"):
+        check_comparable(ok.assign(attack_subset_sha256=["a", "b"]))
