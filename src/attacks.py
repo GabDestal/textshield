@@ -466,11 +466,60 @@ def run_plan(
     ]
 
 
+def keep_tensorflow_on_cpu() -> None:
+    """Hide GPUs from TensorFlow (used only by TextFooler's Universal Sentence Encoder).
+
+    Must run before TensorFlow touches a GPU. Reasons: (1) a pip-installed TensorFlow next to
+    the platform's CUDA build of torch can find a cuDNN it was not built for and abort the whole
+    process at its first GPU op, which no ``except`` catches; (2) the baselines' USE ran on CPU,
+    so CPU keeps TextFooler's similarity constraint numerically identical across models;
+    (3) USE is small: the attacked model, on torch, keeps the GPU.
+    """
+    try:
+        import tensorflow as tf
+    except ImportError:  # recipes without USE do not need TensorFlow
+        return
+    tf.config.set_visible_devices([], "GPU")
+
+
+def run_all(
+    plan: Sequence[tuple[int, ExperimentConfig, str]],
+    run_one: Callable[[int, ExperimentConfig, str], Any],
+) -> list[str]:
+    """Run every planned run; a failing run is reported and the plan moves on.
+
+    A crash in one recipe (e.g. a download error) must not cost the other model x attack runs.
+    The failed run's ``examples.partial.jsonl`` stays, so the next invocation resumes it.
+
+    Args:
+        plan: ``(seed, config, attack)`` triples, from :func:`run_plan`.
+        run_one: Executes one run.
+
+    Returns:
+        Names (``experiment/attack/seed``) of the runs that raised.
+    """
+    import traceback
+
+    failed = []
+    for k, (seed, cfg, name) in enumerate(plan, 1):
+        print(f"=== run {k}/{len(plan)}: {cfg.experiment_name} {name} seed {seed}", flush=True)
+        try:
+            run_one(seed, cfg, name)
+        except Exception:  # noqa: BLE001 - reported below and in the exit code
+            traceback.print_exc()
+            failed.append(f"{cfg.experiment_name}/{name}/{seed}")
+            print(f"=== FAILED: {failed[-1]}", flush=True)
+    return failed
+
+
 def main(argv: list[str] | None = None) -> None:
     """CLI entry point.
 
     Args:
         argv: Command-line arguments (defaults to ``sys.argv``).
+
+    Raises:
+        SystemExit: Exit code 1 if any run failed (after all the others ran).
     """
     parser = argparse.ArgumentParser(description="Attack trained models on the attack subset.")
     parser.add_argument("--config", nargs="+", required=True, help="model experiment config(s)")
@@ -488,22 +537,24 @@ def main(argv: list[str] | None = None) -> None:
     plan = run_plan(configs, args.seeds, args.attacks)
     for _, _cfg, name in plan:
         suite.recipe(name)  # fail before any work on an unknown recipe
+    keep_tensorflow_on_cpu()
     loaded: tuple[str, int] | None = None
     classifier: TextClassifier | None = None
-    for k, (seed, cfg, name) in enumerate(plan, 1):
+
+    def run_one(seed: int, cfg: ExperimentConfig, name: str) -> None:
+        nonlocal loaded, classifier
         subset = load_processed(cfg.data.dataset, cfg.data.processed_dir)["attack_subset"]
         labels = set(range(len(DATASET_SPECS[cfg.data.dataset].label_names)))
         if not set(subset[LABEL_COL]) <= labels:
             raise ValueError(f"attack subset labels outside {labels}")
         ckpt_dir = resolve_path(args.checkpoint_root) / cfg.experiment_name / str(seed)
         if loaded != (cfg.experiment_name, seed):  # one model in memory at a time
-            classifier = None
+            classifier, loaded = None, None  # a failed load must not leave a stale pairing
             set_seed(seed)
             classifier = load_classifier(ckpt_dir, device=args.device)
             loaded = (cfg.experiment_name, seed)
         assert classifier is not None
         recipe = suite.recipe(name)
-        print(f"=== run {k}/{len(plan)}: {cfg.experiment_name} {name} seed {seed}", flush=True)
         out_dir = resolve_path(args.results_root) / "attacks" / cfg.experiment_name / name
         run_attack(
             classifier,
@@ -515,6 +566,11 @@ def main(argv: list[str] | None = None) -> None:
             make_run_info(cfg.experiment_name, recipe, suite, seed, ckpt_dir, subset),
             max_new=args.max_new,
         )
+
+    failed = run_all(plan, run_one)
+    if failed:
+        print(f"{len(failed)} run(s) failed, re-run to resume them: {failed}", flush=True)
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

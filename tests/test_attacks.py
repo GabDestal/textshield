@@ -240,6 +240,33 @@ def test_run_plan_is_seed_major(tmp_path: Path) -> None:
     assert {s for s, _, _ in run_plan([a, odd], [7], None)} == {7}
 
 
+def test_run_all_continues_after_a_failed_run(tmp_path: Path) -> None:
+    from src.attacks import run_all, run_plan
+
+    a = make_config(tmp_path, "tfidf_logreg_sst2.yaml")
+    plan = run_plan([a], [42, 43], ["deepwordbug", "textfooler", "pwws"])
+    ran = []
+
+    def run_one(seed: int, cfg: object, name: str) -> None:
+        if name == "textfooler" and seed == 42:
+            raise OSError("USE download failed")
+        ran.append((seed, name))
+
+    failed = run_all(plan, run_one)
+    assert failed == ["tfidf_logreg_sst2/textfooler/42"]
+    assert len(ran) == len(plan) - 1  # every other run still happened, in plan order
+    assert ran[1] == (42, "pwws")
+
+
+def test_keep_tensorflow_on_cpu() -> None:
+    tf = pytest.importorskip("tensorflow")
+    from src.attacks import keep_tensorflow_on_cpu
+
+    keep_tensorflow_on_cpu()
+    assert tf.config.get_visible_devices("GPU") == []
+    assert tf.reduce_sum(tf.ones(3)).numpy() == 3  # TensorFlow still works, on CPU
+
+
 def test_check_comparable_rejects_mixed_budgets() -> None:
     from src.evaluation import check_comparable
 
