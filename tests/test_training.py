@@ -12,7 +12,7 @@ import torch
 from torch import nn
 
 from models.baseline import BiLSTMClassifier, Vocab
-from models.utils import BiLSTMConfig
+from models.utils import BiLSTMConfig, override_config
 from src.inference import BiLSTMTextClassifier, load_classifier
 from src.training import bucketed_batches, run_training
 from src.tuning import run_grid
@@ -58,7 +58,7 @@ def test_one_training_step_reduces_loss(toy_splits: dict[str, pd.DataFrame]) -> 
         opt.zero_grad()
         loss.backward()
         opt.step()
-        losses.append(float(loss))
+        losses.append(loss.item())
     assert losses[1] < losses[0]
     assert all(p.grad is not None for p in clf.model.parameters() if p.requires_grad)
 
@@ -150,16 +150,80 @@ def test_tuning_never_touches_test(toy_splits: dict[str, pd.DataFrame], tmp_path
         "tfidf_logreg_sst2.yaml",
         {"model": {"tfidf": {"min_df": 1}}, "tuning": {"values": [0.01, 1.0]}},
     )
-    poisoned = dict(toy_splits, test=toy_splits["test"].assign(text=None))  # would crash if used
-    import src.training as training
-
-    orig = training.load_processed
-    training.load_processed = lambda *a, **k: poisoned  # type: ignore[assignment]
-    try:
-        grid = run_grid(cfg, 0, tmp_path / "res", tmp_path / "ckpt", device="cpu")
-    finally:
-        training.load_processed = orig  # type: ignore[assignment]
+    poisoned = dict(toy_splits, test=toy_splits["test"].assign(text=None))  # crashes if used
+    grid = run_grid(cfg, 0, tmp_path / "res", tmp_path / "ckpt", device="cpu", splits=poisoned)
     assert list(grid["value"].sort_values()) == [0.01, 1.0]
-    assert (tmp_path / "res" / cfg.experiment_name / "tuning" / "grid.csv").exists()
-    with pytest.raises(FileExistsError):
-        run_grid(cfg, 0, tmp_path / "res", tmp_path / "ckpt", device="cpu")
+    out = tmp_path / "res" / cfg.experiment_name / "tuning"
+    assert (out / "grid.csv").exists()
+    for tag in ("C=0.01", "C=1"):
+        m = json.loads((out / tag / "0" / "metrics.json").read_text())
+        assert "test" not in m and "test" not in m["data_sha256"]
+
+
+def test_tuning_rejects_stale_grid_points(
+    toy_splits: dict[str, pd.DataFrame], tmp_path: Path
+) -> None:
+    cfg = make_config(
+        tmp_path,
+        "tfidf_logreg_sst2.yaml",
+        {"model": {"tfidf": {"min_df": 1}}, "tuning": {"values": [1.0]}},
+    )
+    run_grid(cfg, 0, tmp_path / "res", tmp_path / "ckpt", device="cpu", splits=toy_splits)
+    changed = dict(toy_splits, train=toy_splits["train"].head(300))  # new data version
+    with pytest.raises(RuntimeError, match="different data"):
+        run_grid(cfg, 0, tmp_path / "res", tmp_path / "ckpt", device="cpu", splits=changed)
+
+
+def test_metrics_log_hardware_timing_and_data(
+    toy_splits: dict[str, pd.DataFrame], tmp_path: Path
+) -> None:
+    cfg = make_config(tmp_path, "tfidf_logreg_sst2.yaml", {"model": {"tfidf": {"min_df": 1}}})
+    m = _run(cfg, toy_splits, tmp_path)
+    hw = m["hardware"]
+    assert hw["cpu"] and hw["cpu"] != "unknown"
+    assert "gpu" in hw and hw["device"] == "cpu"
+    assert m["timing"]["train_s"] > 0
+    assert m["timing"]["total_s"] >= m["timing"]["train_s"]
+    assert set(m["data_sha256"]) == {"train", "val", "test"}
+
+
+def test_tuning_resumes_and_extends(
+    toy_splits: dict[str, pd.DataFrame], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import src.tuning as tuning
+
+    cfg = make_config(
+        tmp_path,
+        "tfidf_logreg_sst2.yaml",
+        {"model": {"tfidf": {"min_df": 1}}, "tuning": {"values": [0.01, 1.0]}},
+    )
+    # Simulate a disconnect after the first grid point finished.
+    first = tmp_path / "res" / cfg.experiment_name / "tuning" / "C=0.01" / "0"
+    run_training(
+        override_config(cfg, "model.logreg.C", 0.01),
+        0,
+        results_dir=first,
+        ckpt_dir=tmp_path / "c0",
+        evaluate_test=False,
+        device="cpu",
+        splits=toy_splits,
+    )
+    calls: list[float] = []
+    real = tuning.run_training
+
+    def spy(c, *a, **k):  # type: ignore[no-untyped-def]
+        calls.append(c.model.logreg.C)
+        return real(c, *a, **k)
+
+    monkeypatch.setattr(tuning, "run_training", spy)
+    grid = run_grid(cfg, 0, tmp_path / "res", tmp_path / "ckpt", device="cpu", splits=toy_splits)
+    assert calls == [1.0]  # only the unfinished point was trained
+    assert len(grid) == 2
+    gj = json.loads((first.parent.parent / "grid.json").read_text())
+    assert gj["hardware"]["cpu"] and gj["total_train_time_s"] > 0
+
+    # Extending the grid by one value trains only the new point and rebuilds the summary.
+    wider = override_config(cfg, "tuning.values", [0.01, 1.0, 10.0])
+    grid = run_grid(wider, 0, tmp_path / "res", tmp_path / "ckpt", device="cpu", splits=toy_splits)
+    assert calls == [1.0, 10.0]
+    assert len(grid) == 3

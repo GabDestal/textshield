@@ -1,5 +1,5 @@
 tfidf_logreg_sst2 seed=42
-accuracy=0.8188 macro_f1=0.8176 n=872
+accuracy=0.8210 macro_f1=0.8207 n=1821
        class precision    recall        f1  support
-    negative    0.8629    0.7500    0.8025      428
-    positive    0.7860    0.8851    0.8326      444
+    negative    0.8496    0.7807    0.8137      912
+    positive    0.7965    0.8614    0.8277      909

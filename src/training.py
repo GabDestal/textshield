@@ -42,6 +42,7 @@ from models.utils import (
     count_parameters,
     dir_size_bytes,
     get_device,
+    hardware_info,
     load_config,
     resolve_path,
     save_json,
@@ -56,7 +57,7 @@ from src.inference import (
     TorchTextClassifier,
     load_classifier,
 )
-from src.preprocessing import DATASET_SPECS, LABEL_COL, TEXT_COL, load_processed
+from src.preprocessing import DATASET_SPECS, LABEL_COL, TEXT_COL, fingerprint, load_processed
 
 NO_DECAY_KEYS: tuple[str, ...] = ("bias", "LayerNorm.weight", "layer_norm.weight")
 
@@ -178,7 +179,7 @@ def train_neural(
             scaler.update()
             scheduler.step()
             step += 1
-            running += float(loss)
+            running += loss.item()
             n_running += 1
 
             if (i + 1) % eval_every == 0 or i + 1 == len(batches):
@@ -325,6 +326,7 @@ def run_training(
     if ckpt_dir.exists():  # stale checkpoint from an interrupted run (no results written)
         shutil.rmtree(ckpt_dir)
 
+    t_run = time.time()
     set_seed(seed)
     dev = get_device(device)
     splits = splits or load_processed(cfg.data.dataset, cfg.data.processed_dir)
@@ -344,6 +346,8 @@ def run_training(
         "checkpoint_bytes": dir_size_bytes(ckpt_dir),
         "checkpoint_dir": str(ckpt_dir),
         "device": str(dev),
+        "hardware": hardware_info(dev),
+        "data_sha256": {r: fingerprint(splits[r]) for r in ("train", "val")},
         "versions": {
             "python": platform.python_version(),
             "torch": torch.__version__,
@@ -360,6 +364,7 @@ def run_training(
         t0 = time.time()
         probs = best.predict_proba(te[TEXT_COL].tolist())
         metrics["test_inference_s"] = time.time() - t0
+        metrics["data_sha256"]["test"] = fingerprint(te)
         preds = probs.argmax(axis=1)
         metrics["test"] = classification_metrics(te[LABEL_COL], preds, label_names)
         results_dir.mkdir(parents=True)
@@ -370,6 +375,11 @@ def run_training(
             pred_df[f"prob_{name}"] = probs[:, k]
         pred_df.to_csv(results_dir / "predictions_test.csv", index=False)
         _write_report(results_dir / "classification_report.txt", metrics)
+    metrics["timing"] = {
+        "train_s": summary["train_time_s"],
+        "test_inference_s": metrics.get("test_inference_s"),
+        "total_s": time.time() - t_run,
+    }
     save_json(metrics, results_dir / "metrics.json")
     msg = f"val_acc={metrics['val']['accuracy']:.4f}"
     if evaluate_test:

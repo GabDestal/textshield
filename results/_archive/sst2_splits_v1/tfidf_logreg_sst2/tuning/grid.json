@@ -1,0 +1,105 @@
+{
+  "param": "model.logreg.C",
+  "selection_metric": "val_accuracy",
+  "best_value": 100.0,
+  "seed": 42,
+  "base_config": {
+    "experiment_name": "tfidf_logreg_sst2",
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "data": {
+      "dataset": "sst2",
+      "raw_dir": "data/raw",
+      "processed_dir": "data/processed",
+      "max_length": 128,
+      "val_fraction": 0.1,
+      "split_seed": 1234,
+      "attack_subset_size": 500
+    },
+    "model": {
+      "type": "tfidf_logreg",
+      "name": "tfidf-logreg",
+      "tfidf": {
+        "max_features": 50000,
+        "ngram_min": 1,
+        "ngram_max": 2,
+        "min_df": 2,
+        "sublinear_tf": true,
+        "lowercase": true
+      },
+      "logreg": {
+        "C": 1.0,
+        "max_iter": 2000
+      },
+      "bilstm": null
+    },
+    "attack": {
+      "recipes": [
+        "deepwordbug",
+        "textfooler",
+        "pwws"
+      ]
+    },
+    "training": null,
+    "tuning": {
+      "param": "model.logreg.C",
+      "values": [
+        0.01,
+        0.1,
+        1.0,
+        10.0,
+        100.0
+      ]
+    }
+  },
+  "grid": [
+    {
+      "param": "model.logreg.C",
+      "value": 100.0,
+      "seed": 42,
+      "val_accuracy": 0.9249029561063004,
+      "val_macro_f1": 0.9238570841186694,
+      "best_epoch": null,
+      "train_time_s": 2.018333673477173
+    },
+    {
+      "param": "model.logreg.C",
+      "value": 10.0,
+      "seed": 42,
+      "val_accuracy": 0.9235592714243057,
+      "val_macro_f1": 0.9223961618801957,
+      "best_epoch": null,
+      "train_time_s": 2.1423370838165283
+    },
+    {
+      "param": "model.logreg.C",
+      "value": 1.0,
+      "seed": 42,
+      "val_accuracy": 0.9065392654523738,
+      "val_macro_f1": 0.9048748079776745,
+      "best_epoch": null,
+      "train_time_s": 1.9331786632537842
+    },
+    {
+      "param": "model.logreg.C",
+      "value": 0.1,
+      "seed": 42,
+      "val_accuracy": 0.8278590624066886,
+      "val_macro_f1": 0.8188081585192879,
+      "best_epoch": null,
+      "train_time_s": 1.6339221000671387
+    },
+    {
+      "param": "model.logreg.C",
+      "value": 0.01,
+      "seed": 42,
+      "val_accuracy": 0.5779337115556883,
+      "val_macro_f1": 0.4092697367873046,
+      "best_epoch": null,
+      "train_time_s": 1.494035243988037
+    }
+  ]
+}

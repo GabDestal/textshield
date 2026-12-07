@@ -5,7 +5,9 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
+import platform
 import random
+import subprocess
 import types
 import typing
 from dataclasses import dataclass
@@ -465,6 +467,81 @@ def get_device(prefer: str | None = None) -> torch.device:
     if mps is not None and mps.is_available():
         return torch.device("mps")
     return torch.device("cpu")
+
+
+def _cpu_name() -> str:
+    """Human-readable CPU model name (best effort, cross-platform).
+
+    Returns:
+        e.g. ``"Intel(R) Core(TM) Ultra 7 155H"``; falls back to ``platform.processor()``.
+    """
+    system = platform.system()
+    try:
+        if system == "Windows":
+            import winreg
+
+            key = winreg.OpenKey(
+                winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0"
+            )
+            return str(winreg.QueryValueEx(key, "ProcessorNameString")[0]).strip()
+        if system == "Linux":
+            for line in Path("/proc/cpuinfo").read_text().splitlines():
+                if line.startswith("model name"):
+                    return line.split(":", 1)[1].strip()
+        if system == "Darwin":
+            out = subprocess.run(
+                ["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True
+            )
+            return out.stdout.strip()
+    except (OSError, IndexError):
+        pass
+    return platform.processor() or "unknown"
+
+
+def hardware_info(device: torch.device | None = None) -> dict[str, Any]:
+    """Describe the machine a run used, for every results JSON.
+
+    Args:
+        device: The device the run used (adds the GPU name when it is CUDA).
+
+    Returns:
+        ``{"device", "cpu", "gpu", "cpu_threads", "ram_gb", "platform"}``.
+    """
+    gpu = None
+    if torch.cuda.is_available() and (device is None or device.type == "cuda"):
+        gpu = torch.cuda.get_device_name(device if device is not None else 0)
+    ram_gb = None
+    try:
+        ram_gb = round(os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1024**3, 1)
+    except (AttributeError, ValueError, OSError):  # Windows has no sysconf
+        if platform.system() == "Windows":
+            import ctypes
+
+            class _MemStatus(ctypes.Structure):
+                _fields_ = [  # noqa: RUF012 - ctypes layout
+                    ("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
+
+            stat = _MemStatus()
+            stat.dwLength = ctypes.sizeof(_MemStatus)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):
+                ram_gb = round(stat.ullTotalPhys / 1024**3, 1)
+    return {
+        "device": str(device) if device is not None else None,
+        "cpu": _cpu_name(),
+        "gpu": gpu,
+        "cpu_threads": torch.get_num_threads(),
+        "ram_gb": ram_gb,
+        "platform": platform.platform(),
+    }
 
 
 # --------------------------------------------------------------------------- I/O

@@ -6,7 +6,7 @@ data:
   raw_dir: data/raw
   processed_dir: data/processed
   max_length: 128        # tokens (HF subwords / BiLSTM words); SST-2 p95 = 33 subwords
-  val_fraction: 0.1      # held out from the official train split (stratified)
+  val_fraction: 0.1      # only used when a dataset has no official val split (AG News)
   split_seed: 1234       # FIXED seed for val split + attack subset; independent of `seeds`
   attack_subset_size: 500   # same subset for every model; capped at test size
 

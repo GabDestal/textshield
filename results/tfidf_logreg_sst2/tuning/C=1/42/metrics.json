@@ -55,9 +55,21 @@
   },
   "model_type": "tfidf_logreg",
   "num_parameters": 50001,
-  "checkpoint_bytes": 2445635,
+  "checkpoint_bytes": 2445091,
   "checkpoint_dir": "C:\\Users\\gdest\\textshield\\checkpoints\\tfidf_logreg_sst2\\tuning\\C=1\\42",
   "device": "cpu",
+  "hardware": {
+    "device": "cpu",
+    "cpu": "Intel(R) Core(TM) Ultra 7 155H",
+    "gpu": null,
+    "cpu_threads": 16,
+    "ram_gb": 15.6,
+    "platform": "Windows-10-10.0.26300-SP0"
+  },
+  "data_sha256": {
+    "train": "b7620b0e485f0a8f96fa4c839818e1ccfdd23b6155fa883078b05601c8b121c9",
+    "val": "671af978780e8f3c0fc0352ca77fe594b29b0b96b0dc4f9595b602be49f3707f"
+  },
   "versions": {
     "python": "3.10.19",
     "torch": "2.14.1+cpu",
@@ -67,33 +79,38 @@
   "train": {
     "history": [
       {
-        "val_accuracy": 0.9065392654523738,
-        "val_macro_f1": 0.9048748079776745
+        "val_accuracy": 0.8107798165137615,
+        "val_macro_f1": 0.810024044079492
       }
     ],
     "best": {
-      "value": 0.9065392654523738
+      "value": 0.8107798165137615
     },
-    "train_time_s": 1.9331786632537842,
+    "train_time_s": 2.8459315299987793,
     "vocab_size": 50000
   },
   "val": {
-    "accuracy": 0.9065392654523738,
-    "macro_f1": 0.9048748079776745,
-    "n": 6698,
+    "accuracy": 0.8107798165137615,
+    "macro_f1": 0.810024044079492,
+    "n": 872,
     "per_class": {
       "negative": {
-        "precision": 0.9107832806462943,
-        "recall": 0.8745362563237774,
-        "f1": 0.8922918100481761,
-        "support": 2965
+        "precision": 0.8380462724935732,
+        "recall": 0.7616822429906542,
+        "f1": 0.7980416156670747,
+        "support": 428
       },
       "positive": {
-        "precision": 0.9034017138405609,
-        "recall": 0.9319582105545138,
-        "f1": 0.917457805907173,
-        "support": 3733
+        "precision": 0.7888198757763976,
+        "recall": 0.8581081081081081,
+        "f1": 0.8220064724919094,
+        "support": 444
       }
     }
+  },
+  "timing": {
+    "train_s": 2.8459315299987793,
+    "test_inference_s": null,
+    "total_s": 3.2457146644592285
   }
 }

@@ -12,7 +12,7 @@ model:
     sublinear_tf: true
     lowercase: true
   logreg:
-    C: 100.0               # best val acc in grid (results/tfidf_logreg_sst2/tuning/grid.csv)
+    C: 10.0                # best val acc, interior of grid (results/tfidf_logreg_sst2/tuning/grid.csv)
     max_iter: 2000
 
 tuning:

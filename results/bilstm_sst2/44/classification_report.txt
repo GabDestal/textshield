@@ -1,5 +1,5 @@
 bilstm_sst2 seed=44
-accuracy=0.8349 macro_f1=0.8348 n=872
+accuracy=0.8418 macro_f1=0.8418 n=1821
        class precision    recall        f1  support
-    negative    0.8272    0.8388    0.8329      428
-    positive    0.8425    0.8311    0.8367      444
+    negative    0.8369    0.8498    0.8433      912
+    positive    0.8469    0.8339    0.8404      909
