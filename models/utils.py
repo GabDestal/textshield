@@ -229,6 +229,68 @@ class ExperimentConfig:
     tuning: TuningConfig | None = None
 
 
+@dataclass(frozen=True)
+class RecipeConfig:
+    """One TextAttack recipe.
+
+    Attributes:
+        name: Short name used in result paths (``results/attacks/<model>/<name>/<seed>``).
+        textattack_recipe: Class name in ``textattack.attack_recipes``.
+    """
+
+    name: str
+    textattack_recipe: str
+
+
+@dataclass(frozen=True)
+class SimilarityConfig:
+    """Sentence-embedding similarity between original and adversarial text.
+
+    Attributes:
+        model_name: sentence-transformers model.
+        batch_size: Encoding batch size.
+    """
+
+    model_name: str
+    batch_size: int
+
+
+@dataclass(frozen=True)
+class AttackSuiteConfig:
+    """Attack settings shared by every model (``configs/attacks.yaml``).
+
+    Attributes:
+        query_budget: Max model queries per attacked example.
+        model_batch_size: Texts per model call inside TextAttack.
+        time_limit_s: Wall-clock cap per run invocation (the run resumes on re-run).
+        recipes: Available recipes.
+        similarity: Similarity metric settings.
+    """
+
+    query_budget: int
+    model_batch_size: int
+    time_limit_s: float
+    recipes: list[RecipeConfig]
+    similarity: SimilarityConfig
+
+    def recipe(self, name: str) -> RecipeConfig:
+        """Look a recipe up by name.
+
+        Args:
+            name: Recipe short name.
+
+        Returns:
+            The recipe entry.
+
+        Raises:
+            KeyError: If no recipe has this name.
+        """
+        for r in self.recipes:
+            if r.name == name:
+                return r
+        raise KeyError(f"Unknown attack {name!r}; known: {[r.name for r in self.recipes]}")
+
+
 # --------------------------------------------------------------------------- config loading
 def _coerce(value: Any, expected: Any, where: str) -> Any:
     """Check (and minimally coerce) a YAML value against a dataclass field type.
@@ -410,6 +472,27 @@ def load_config(path: str | Path) -> ExperimentConfig:
         ValueError: If cross-field constraints fail.
     """
     return validate_config(_from_dict(ExperimentConfig, load_raw_config(path)))
+
+
+def load_attack_config(path: str | Path) -> AttackSuiteConfig:
+    """Load and validate ``configs/attacks.yaml``.
+
+    Args:
+        path: Path to the YAML file.
+
+    Returns:
+        The parsed config.
+
+    Raises:
+        ValueError: On a non-positive budget/time limit or duplicate recipe names.
+    """
+    cfg = _from_dict(AttackSuiteConfig, load_raw_config(path))
+    if cfg.query_budget <= 0 or cfg.time_limit_s <= 0 or cfg.model_batch_size <= 0:
+        raise ValueError("query_budget, time_limit_s and model_batch_size must be positive")
+    names = [r.name for r in cfg.recipes]
+    if len(set(names)) != len(names):
+        raise ValueError(f"Duplicate recipe names: {names}")
+    return cfg
 
 
 def override_config(cfg: ExperimentConfig, dotted: str, value: Any) -> ExperimentConfig:

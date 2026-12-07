@@ -15,6 +15,7 @@ from models.utils import (
     ExperimentConfig,
     dir_size_bytes,
     get_device,
+    load_attack_config,
     load_config,
     load_raw_config,
     override_config,
@@ -25,7 +26,9 @@ from models.utils import (
 
 CONFIGS = REPO_ROOT / "configs"
 MODEL_CONFIGS = sorted(
-    p for p in CONFIGS.glob("*.yaml") if not p.name.startswith(("base_", "smoke_"))
+    p
+    for p in CONFIGS.glob("*.yaml")
+    if not p.name.startswith(("base_", "smoke_")) and p.name != "attacks.yaml"
 )
 
 
@@ -149,3 +152,22 @@ def test_save_json_no_overwrite(tmp_path: Path) -> None:
     save_json({"a": 3}, p, overwrite=True)
     assert p.read_text(encoding="utf-8").count("3") == 1
     assert dir_size_bytes(tmp_path) == p.stat().st_size
+
+
+def test_attack_config_loads_and_covers_model_recipes() -> None:
+    suite = load_attack_config(CONFIGS / "attacks.yaml")
+    assert suite.query_budget > 0
+    for path in MODEL_CONFIGS:
+        for name in load_config(path).attack.recipes:
+            suite.recipe(name)  # every recipe a model config asks for is defined
+    with pytest.raises(KeyError):
+        suite.recipe("nope")
+
+
+def test_attack_config_rejects_duplicates(tmp_path: Path) -> None:
+    raw = load_raw_config(CONFIGS / "attacks.yaml")
+    raw["recipes"].append(dict(raw["recipes"][0]))
+    p = tmp_path / "a.yaml"
+    p.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    with pytest.raises(ValueError, match="Duplicate"):
+        load_attack_config(p)

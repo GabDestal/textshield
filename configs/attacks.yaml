@@ -1,0 +1,30 @@
+# Phase 3 attack settings, identical for every model, dataset and seed, so robustness numbers
+# are comparable: same examples (data.attack_subset_size, seeded by data.split_seed), same
+# query budget, same recipes. Which recipes a dataset runs is `attack.recipes` in its base config.
+
+# Max model queries per example. Same for every model (a fair black-box comparison); without
+# it TextFooler/PWWS cost grows with sentence length x synonyms. On SST-2 (~19 words) recipes
+# usually stay far below it; `budget_exhausted` in examples.csv shows when it binds.
+query_budget: 2000
+
+# Texts per model call inside TextAttack (speed only; results do not depend on it).
+model_batch_size: 128
+
+# Wall-clock cap per (model, attack, seed) run and per invocation. When it is reached the run
+# stops between two examples; re-running the same command resumes from examples.partial.jsonl.
+time_limit_s: 5400
+
+recipes:
+  - name: deepwordbug          # character level: swap/substitute/delete/insert letters
+    textattack_recipe: DeepWordBugGao2018
+  - name: textfooler           # word level: counter-fitted synonyms + USE similarity constraint
+    textattack_recipe: TextFoolerJin2019
+  - name: pwws                 # word level: WordNet synonyms, saliency-weighted greedy order
+    textattack_recipe: PWWSRen2019
+
+# Reporting metric, independent of every attack's own constraints (TextFooler's USE filter
+# would otherwise grade its own outputs). Also the similarity used by the back-translation
+# attack's success criterion (docs/backtranslation_attack.md).
+similarity:
+  model_name: sentence-transformers/all-mpnet-base-v2
+  batch_size: 64

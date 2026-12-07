@@ -1,0 +1,14 @@
+{
+  "model": "tfidf_logreg_sst2",
+  "attack": "deepwordbug",
+  "seed": 42,
+  "recipe": {
+    "name": "deepwordbug",
+    "textattack_recipe": "DeepWordBugGao2018"
+  },
+  "query_budget": 2000,
+  "similarity_model": "sentence-transformers/all-mpnet-base-v2",
+  "checkpoint_sha256": "ec886ac86fa28b44d2bc2dcb803b03e46b46ee847d92b058a30663599fce067e",
+  "attack_subset_sha256": "ca6dc1fd50fc7bcaea6088660755118c504ce20c1a8fb0bbd43f34a0805aafb8",
+  "textattack_version": "0.3.11"
+}
