@@ -9,7 +9,7 @@ training:
   epochs: 3
   batch_size: 32
   eval_batch_size: 128
-  learning_rate: 2.0e-05    # best val acc in grid (results/distilbert_sst2/tuning/grid.csv)
+  learning_rate: 2.0e-5    # grid best; tied with 5e-5 (91.06 val), first/smallest kept (tuning/grid.csv)
   weight_decay: 0.01
   warmup_ratio: 0.1
   max_grad_norm: 1.0
