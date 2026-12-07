@@ -59,7 +59,7 @@ named-entity change, semantic drift, label-preserving vs label-changing). Export
 - Wrap HF models with `textattack.models.wrappers.HuggingFaceModelWrapper` (or a custom wrapper for BiLSTM).
 
 ## Roadmap
-- [ ] Phase 1 — data download + preprocessing + tests
+- [x] Phase 1 — data download + preprocessing + tests
 - [ ] Phase 2 — baselines (TF-IDF+LR, BiLSTM) + DistilBERT fine-tuning, clean accuracy
 - [ ] Phase 3 — attacks on all models, robustness table
 - [ ] Phase 4 — defenses + ablations, 3 seeds, significance tests
