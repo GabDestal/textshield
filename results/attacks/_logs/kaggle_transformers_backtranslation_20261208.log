@@ -1,0 +1,19 @@
+##### pass 1
+=== run 1/6: distilbert_sst2 backtranslation seed 42
+[/kaggle/working/results/attacks/distilbert_sst2/backtranslation/42] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2/backtranslation/42] clean 0.920 | under attack 0.818 | ASR 0.111
+=== run 2/6: roberta_sst2 backtranslation seed 42
+[/kaggle/working/results/attacks/roberta_sst2/backtranslation/42] 0 done, 500 to attack
+[/kaggle/working/results/attacks/roberta_sst2/backtranslation/42] clean 0.954 | under attack 0.850 | ASR 0.109
+=== run 3/6: distilbert_sst2 backtranslation seed 43
+[/kaggle/working/results/attacks/distilbert_sst2/backtranslation/43] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2/backtranslation/43] clean 0.924 | under attack 0.822 | ASR 0.110
+=== run 4/6: roberta_sst2 backtranslation seed 43
+[/kaggle/working/results/attacks/roberta_sst2/backtranslation/43] 0 done, 500 to attack
+[/kaggle/working/results/attacks/roberta_sst2/backtranslation/43] clean 0.960 | under attack 0.856 | ASR 0.108
+=== run 5/6: distilbert_sst2 backtranslation seed 44
+[/kaggle/working/results/attacks/distilbert_sst2/backtranslation/44] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2/backtranslation/44] clean 0.930 | under attack 0.824 | ASR 0.114
+=== run 6/6: roberta_sst2 backtranslation seed 44
+[/kaggle/working/results/attacks/roberta_sst2/backtranslation/44] 0 done, 500 to attack
+[/kaggle/working/results/attacks/roberta_sst2/backtranslation/44] clean 0.950 | under attack 0.836 | ASR 0.120
