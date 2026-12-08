@@ -1,0 +1,85 @@
+{
+  "model": "tfidf_logreg_sst2",
+  "attack": "backtranslation",
+  "seed": 42,
+  "metrics": {
+    "n": 500,
+    "n_successful": 87,
+    "n_failed": 324,
+    "n_skipped": 89,
+    "clean_accuracy": 0.822,
+    "attack_success_rate": 0.2116788321167883,
+    "accuracy_under_attack": 0.648,
+    "avg_pct_words_perturbed": 29.804633582851096,
+    "avg_num_queries": 11.306569343065693,
+    "avg_similarity": 0.9237071700479792,
+    "median_similarity": 0.9334231615066528,
+    "n_failed_budget_exhausted": 0,
+    "n_no_candidate": 16,
+    "candidates_per_example_mean": 13.456,
+    "tau_curve": [
+      {
+        "tau": 0.7,
+        "attack_success_rate": 0.25060827250608275,
+        "accuracy_under_attack": 0.616
+      },
+      {
+        "tau": 0.75,
+        "attack_success_rate": 0.22871046228710462,
+        "accuracy_under_attack": 0.634
+      },
+      {
+        "tau": 0.8,
+        "attack_success_rate": 0.2116788321167883,
+        "accuracy_under_attack": 0.648
+      },
+      {
+        "tau": 0.85,
+        "attack_success_rate": 0.18491484184914841,
+        "accuracy_under_attack": 0.67
+      },
+      {
+        "tau": 0.9,
+        "attack_success_rate": 0.14841849148418493,
+        "accuracy_under_attack": 0.7
+      },
+      {
+        "tau": 0.95,
+        "attack_success_rate": 0.0827250608272506,
+        "accuracy_under_attack": 0.754
+      }
+    ],
+    "clean_check": {
+      "direct_accuracy": 0.822,
+      "n_disagreements": 0
+    }
+  },
+  "run": {
+    "model": "tfidf_logreg_sst2",
+    "attack": "backtranslation",
+    "seed": 42,
+    "recipe": {
+      "name": "backtranslation",
+      "textattack_recipe": null
+    },
+    "query_budget": 2000,
+    "similarity_model": "sentence-transformers/all-mpnet-base-v2",
+    "checkpoint_sha256": "ec886ac86fa28b44d2bc2dcb803b03e46b46ee847d92b058a30663599fce067e",
+    "attack_subset_sha256": "ca6dc1fd50fc7bcaea6088660755118c504ce20c1a8fb0bbd43f34a0805aafb8",
+    "textattack_version": "0.3.11",
+    "candidates_sha256": "928748ac769b519f6b964f58156bcd74d3d295089cbe26c8d565bf856f0b603f",
+    "tau": 0.8
+  },
+  "timing": {
+    "attack_s": 0.5895392894744873,
+    "mean_s_per_example": 0.0011790785789489746
+  },
+  "hardware": {
+    "device": null,
+    "cpu": "Intel(R) Core(TM) Ultra 7 155H",
+    "gpu": null,
+    "cpu_threads": 16,
+    "ram_gb": 15.6,
+    "platform": "Windows-10-10.0.26300-SP0"
+  }
+}

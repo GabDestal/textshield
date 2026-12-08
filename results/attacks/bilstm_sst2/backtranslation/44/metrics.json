@@ -4,18 +4,18 @@
   "seed": 44,
   "metrics": {
     "n": 500,
-    "n_successful": 100,
-    "n_failed": 316,
+    "n_successful": 110,
+    "n_failed": 306,
     "n_skipped": 84,
     "clean_accuracy": 0.832,
-    "attack_success_rate": 0.2403846153846154,
-    "accuracy_under_attack": 0.632,
-    "avg_pct_words_perturbed": 30.051968907292125,
-    "avg_num_queries": 11.276442307692308,
-    "avg_similarity": 0.9325629085302353,
-    "median_similarity": 0.9451728165149689,
+    "attack_success_rate": 0.2644230769230769,
+    "accuracy_under_attack": 0.612,
+    "avg_pct_words_perturbed": 30.607960400348325,
+    "avg_num_queries": 12.858173076923077,
+    "avg_similarity": 0.9165834627368233,
+    "median_similarity": 0.9364317655563354,
     "n_failed_budget_exhausted": 0,
-    "n_no_candidate": 15,
+    "n_no_candidate": 2,
     "candidates_per_example_mean": 13.456,
     "tau_curve": [
       {
@@ -68,11 +68,11 @@
     "attack_subset_sha256": "ca6dc1fd50fc7bcaea6088660755118c504ce20c1a8fb0bbd43f34a0805aafb8",
     "textattack_version": "0.3.11",
     "candidates_sha256": "928748ac769b519f6b964f58156bcd74d3d295089cbe26c8d565bf856f0b603f",
-    "tau": 0.8
+    "tau": 0.7
   },
   "timing": {
-    "attack_s": 2.448643922805786,
-    "mean_s_per_example": 0.004897287845611572
+    "attack_s": 11.810832023620605,
+    "mean_s_per_example": 0.02362166404724121
   },
   "hardware": {
     "device": null,

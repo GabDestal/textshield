@@ -48,9 +48,13 @@ backtranslation:
   num_return_sequences: 3      # per hop: up to 2 x 3 x 3 = 18 candidates per sentence
   max_new_tokens: 128          # inputs <= 61 tokens; only 2 degenerate "* * *" loops reach it (sim < 0.8)
   batch_size: 16
-  # A candidate is usable only if cosine(original, candidate) >= tau. Placeholder until the
-  # manual calibration (doc, section 3); the curve over tau_grid is reported for every run.
-  tau: 0.80
+  # A candidate is usable only if cosine(original, candidate) >= tau; the curve over tau_grid is
+  # reported for every run. Set by the pre-registered rule below (2026-12-08,
+  # results/labelling/sst2_seed42): preservation per bin 0.70: 19/20, 0.80: 18/20, 0.85: 20/20,
+  # 0.90: 19/20, 0.95: 20/20 -> every bin passes -> tau = 0.70. 0.70 is the lowest calibrated
+  # edge, so it is a floor set by the design, not an estimated boundary. Runs at the former
+  # placeholder 0.80 are archived in results/_archive/backtranslation_tau0.80/.
+  tau: 0.70
   tau_grid: [0.70, 0.75, 0.80, 0.85, 0.90, 0.95]
 
   # --- tau selection rule, PRE-REGISTERED (written 2026-12-08, before any labelling) ---------
