@@ -185,6 +185,148 @@ def result_record(
     return rec
 
 
+def _word_diff(a: list[str], b: list[str]) -> tuple[int, str]:
+    """Word-level edit distance and a readable list of the edits.
+
+    Paraphrases change length and word order, so TextAttack's position-wise word diff does not
+    apply; Levenshtein distance over words counts insertions, deletions and substitutions.
+
+    Args:
+        a: Original words.
+        b: Paraphrase words.
+
+    Returns:
+        ``(edit distance, "old -> new; ...")`` (``∅`` marks an insertion or deletion).
+    """
+    import difflib
+
+    from nltk.metrics.distance import edit_distance
+
+    ops = difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_opcodes()
+    edits = [
+        f"{' '.join(a[i1:i2]) or '∅'} -> {' '.join(b[j1:j2]) or '∅'}"
+        for tag, i1, i2, j1, j2 in ops
+        if tag != "equal"
+    ]
+    return edit_distance(a, b), "; ".join(edits)
+
+
+def backtranslation_record(
+    classifier: TextClassifier,
+    text: str,
+    label: int,
+    candidates: pd.DataFrame,
+    tau: float,
+    subset_idx: int,
+    test_idx: int,
+    query_budget: int,
+) -> dict[str, Any]:
+    """Attack one example with its cached paraphrases (decision-based, at most one pass).
+
+    The attacker may only use candidates with similarity >= ``tau``. It succeeds if one of them
+    is misclassified, and reports the most similar such candidate. Every candidate is also
+    classified (not counted as queries) to record ``max_flip_similarity``, the similarity of
+    the most similar misclassified candidate at any threshold: the run's ASR-vs-tau curve.
+
+    Args:
+        classifier: Attacked model.
+        text: Original text (dataset format).
+        label: Gold label.
+        candidates: This example's candidates (``text``, ``similarity``, ``pivot``).
+        tau: Similarity threshold.
+        subset_idx: Position in the attack subset.
+        test_idx: Row in the test split.
+        query_budget: Shared budget (never binding: at most 1 + #candidates queries).
+
+    Returns:
+        A record with the same columns as :func:`result_record`, plus ``n_candidates``,
+        ``n_kept``, ``max_flip_similarity`` and ``pivot``.
+    """
+    probs = classifier.predict_proba([text, *candidates["text"].tolist()])
+    o_probs, c_probs = probs[0], probs[1:]
+    sims = candidates["similarity"].to_numpy(dtype=float)
+    flip = c_probs.argmax(axis=1) != label
+    kept = sims >= tau
+    words = text.split()
+    rec: dict[str, Any] = {
+        "subset_idx": subset_idx,
+        "test_idx": test_idx,
+        "label": label,
+        "orig_pred": int(o_probs.argmax()),
+        "orig_conf": float(o_probs.max()),
+        "orig_label_prob": float(o_probs[label]),
+        "original_text": text,
+        "n_words": len(words),
+        "n_candidates": len(candidates),
+        "n_kept": int(kept.sum()),
+        "max_flip_similarity": float(sims[flip].max()) if flip.any() else float("nan"),
+    }
+    if o_probs.argmax() != label:  # already wrong: not attacked, as in TextAttack
+        return rec | {
+            "result": SKIPPED,
+            "perturbed_text": "",
+            "pert_pred": None,
+            "pert_conf": None,
+            "pert_label_prob": None,
+            "words_changed": "",
+            "n_words_changed": 0,
+            "pct_words_perturbed": 0.0,
+            "num_queries": 1,
+            "budget_exhausted": False,
+            "pivot": "",
+            "max_flip_similarity": float("nan"),
+        }
+    if (flip & kept).any():
+        kind = SUCCESS
+        j = int(np.flatnonzero(flip & kept)[np.argmax(sims[flip & kept])])
+    else:
+        kind = FAILED
+        # best attempt: the usable candidate closest to flipping (None: nothing usable)
+        j = int(np.flatnonzero(kept)[np.argmin(c_probs[kept, label])]) if kept.any() else None
+    p_text = text if j is None else str(candidates["text"].iloc[j])
+    p_probs = o_probs if j is None else c_probs[j]
+    n_changed, changes = _word_diff(words, p_text.split())
+    queries = 1 + int(kept.sum())
+    return rec | {
+        "result": kind,
+        "perturbed_text": p_text,
+        "pert_pred": int(p_probs.argmax()),
+        "pert_conf": float(p_probs.max()),
+        "pert_label_prob": float(p_probs[label]),
+        "words_changed": changes,
+        "n_words_changed": n_changed,
+        "pct_words_perturbed": 100.0 * n_changed / len(words) if words else 0.0,
+        "num_queries": queries,
+        "budget_exhausted": kind == FAILED and queries >= query_budget,
+        "pivot": "" if j is None else str(candidates["pivot"].iloc[j]),
+    }
+
+
+def tau_curve(records: pd.DataFrame, taus: Sequence[float]) -> list[dict[str, float]]:
+    """ASR and accuracy under attack as a function of the similarity threshold.
+
+    Args:
+        records: Back-translation records (``result``, ``max_flip_similarity``).
+        taus: Thresholds.
+
+    Returns:
+        One ``{"tau", "attack_success_rate", "accuracy_under_attack"}`` per threshold.
+    """
+    attacked = (records["result"] != SKIPPED).to_numpy()
+    best = records["max_flip_similarity"].to_numpy(dtype=float)
+    out = []
+    for t in taus:
+        succ = attacked & (best >= t)  # NaN >= t is False
+        out.append(
+            {
+                "tau": float(t),
+                "attack_success_rate": float(succ.sum() / attacked.sum()) if attacked.any() else 0,
+                "accuracy_under_attack": float((attacked & ~succ).sum() / len(records)),
+            }
+        )
+    return out
+
+
 def clean_check(
     probs: np.ndarray, labels: np.ndarray, attacked: np.ndarray, tie_tolerance: float
 ) -> dict[str, Any]:
@@ -271,6 +413,7 @@ def run_attack(
     similarity_fn: SimilarityFn | None = None,
     max_new: int | None = None,
     attack: Any = None,
+    candidates: pd.DataFrame | None = None,
 ) -> dict[str, Any] | None:
     """Attack every subset example once (resumable); finalize metrics when all are done.
 
@@ -285,6 +428,7 @@ def run_attack(
         similarity_fn: ``(originals, adversarials) -> cosine``; default sentence-transformers.
         max_new: Attack at most this many new examples in this call (smoke tests).
         attack: Pre-built TextAttack attack (tests); default built from ``recipe``.
+        candidates: Paraphrase pool, required by the back-translation recipe.
 
     Returns:
         The final metrics dict, or ``None`` if the run stopped early (time limit / ``max_new``)
@@ -309,7 +453,7 @@ def run_attack(
     todo = [i for i in range(len(subset)) if i not in done_idx]
     if todo:
         print(f"[{out_dir}] {len(done_idx)} done, {len(todo)} to attack")
-        attack = attack or build_attack(classifier, recipe, suite)
+        attack_one = _example_attacker(classifier, recipe, suite, seed, attack, candidates)
         t_start = time.time()
         with open(partial, "a", encoding="utf-8") as fh:
             for n_new, i in enumerate(todo):
@@ -318,18 +462,69 @@ def run_attack(
                 ):
                     print(f"[{out_dir}] stopped after {n_new} new examples; re-run to resume")
                     return None
-                row = subset.iloc[i]
-                set_seed(example_seed(seed, i))
-                attack.clear_cache()  # no cross-example state: resumed == uninterrupted
                 t0 = time.time()
-                result = attack.attack(str(row[TEXT_COL]), int(row[LABEL_COL]))
-                rec = result_record(
-                    result, i, int(row["test_idx"]), suite.query_budget, time.time() - t0
-                )
+                rec = attack_one(i, subset.iloc[i])
+                rec["time_s"] = time.time() - t0
                 fh.write(json.dumps(rec) + "\n")
                 fh.flush()
                 records.append(rec)
     return _finalize(classifier, subset, records, suite, out_dir, run_info, similarity_fn)
+
+
+def _example_attacker(
+    classifier: TextClassifier,
+    recipe: RecipeConfig,
+    suite: AttackSuiteConfig,
+    seed: int,
+    attack: Any,
+    candidates: pd.DataFrame | None,
+) -> Callable[[int, pd.Series], dict[str, Any]]:
+    """The per-example step of a run: a TextAttack recipe or the back-translation attack.
+
+    Args:
+        classifier: Attacked model.
+        recipe: Recipe (``textattack_recipe`` None means back-translation).
+        suite: Shared settings.
+        seed: Training seed (seeds TextAttack per example).
+        attack: Pre-built TextAttack attack, or None.
+        candidates: Paraphrase pool (back-translation only).
+
+    Returns:
+        ``(subset_idx, row) -> record`` (without ``time_s``).
+
+    Raises:
+        ValueError: If back-translation is asked for without candidates or settings.
+    """
+    if recipe.textattack_recipe is None:
+        if candidates is None or suite.backtranslation is None:
+            raise ValueError(f"{recipe.name} needs the candidate pool and its settings")
+        tau = suite.backtranslation.tau
+        groups = {i: g for i, g in candidates.groupby("subset_idx", sort=False)}
+        empty = candidates.iloc[:0]
+
+        def attack_bt(i: int, row: pd.Series) -> dict[str, Any]:
+            return backtranslation_record(
+                classifier,
+                str(row[TEXT_COL]),
+                int(row[LABEL_COL]),
+                groups.get(i, empty),
+                tau,
+                i,
+                int(row["test_idx"]),
+                suite.query_budget,
+            )
+
+        return attack_bt
+
+    attack = attack or build_attack(classifier, recipe, suite)
+
+    def attack_textattack(i: int, row: pd.Series) -> dict[str, Any]:
+        set_seed(example_seed(seed, i))
+        attack.clear_cache()  # no cross-example state: resumed == uninterrupted
+        result = attack.attack(str(row[TEXT_COL]), int(row[LABEL_COL]))
+        return result_record(result, i, int(row["test_idx"]), suite.query_budget, 0.0)
+
+    return attack_textattack
 
 
 def _finalize(
@@ -372,6 +567,10 @@ def _finalize(
         df.loc[succ, "original_text"].tolist(), df.loc[succ, "perturbed_text"].tolist()
     )
     metrics = attack_metrics(df)
+    if "max_flip_similarity" in df and suite.backtranslation is not None:  # back-translation
+        metrics["n_no_candidate"] = int(((df["result"] == FAILED) & (df["n_kept"] == 0)).sum())
+        metrics["candidates_per_example_mean"] = float(df["n_candidates"].mean())
+        metrics["tau_curve"] = tau_curve(df, suite.backtranslation.tau_grid)
     metrics["clean_check"] = clean_check(
         classifier.predict_proba(subset[TEXT_COL].tolist()),
         subset[LABEL_COL].to_numpy(),
@@ -412,6 +611,7 @@ def make_run_info(
     seed: int,
     ckpt_dir: Path,
     subset: pd.DataFrame,
+    candidates: pd.DataFrame | None = None,
 ) -> dict[str, Any]:
     """Everything that defines a run's results (and nothing that only affects speed).
 
@@ -422,11 +622,12 @@ def make_run_info(
         seed: Training seed.
         ckpt_dir: Attacked checkpoint.
         subset: Attack subset.
+        candidates: Back-translation pool (its hash and tau then define the run too).
 
     Returns:
         JSON-serialisable run definition.
     """
-    return {
+    info = {
         "model": experiment,
         "attack": recipe.name,
         "seed": seed,
@@ -437,6 +638,14 @@ def make_run_info(
         "attack_subset_sha256": fingerprint(subset),
         "textattack_version": version("textattack"),
     }
+    if recipe.textattack_recipe is None:
+        from src.backtranslation import candidates_sha256
+
+        if candidates is None or suite.backtranslation is None:
+            raise ValueError(f"{recipe.name} needs the candidate pool and its settings")
+        info["candidates_sha256"] = candidates_sha256(candidates)
+        info["tau"] = suite.backtranslation.tau
+    return info
 
 
 def run_plan(
@@ -591,6 +800,11 @@ def main(argv: list[str] | None = None) -> None:
             loaded = (cfg.experiment_name, seed)
         assert classifier is not None
         recipe = suite.recipe(name)
+        cands = None
+        if recipe.textattack_recipe is None:
+            from src.backtranslation import load_candidates
+
+            cands = load_candidates(cfg.data.dataset, cfg.data.processed_dir, subset)
         out_dir = resolve_path(args.results_root) / "attacks" / cfg.experiment_name / name
         run_attack(
             classifier,
@@ -599,8 +813,9 @@ def main(argv: list[str] | None = None) -> None:
             suite,
             seed,
             out_dir / str(seed),
-            make_run_info(cfg.experiment_name, recipe, suite, seed, ckpt_dir, subset),
+            make_run_info(cfg.experiment_name, recipe, suite, seed, ckpt_dir, subset, cands),
             max_new=args.max_new,
+            candidates=cands,
         )
 
     failed = run_all(plan, run_one)

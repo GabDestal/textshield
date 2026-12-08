@@ -1,0 +1,51 @@
+{
+  "dataset": "sst2",
+  "attack_subset_sha256": "ca6dc1fd50fc7bcaea6088660755118c504ce20c1a8fb0bbd43f34a0805aafb8",
+  "candidates_sha256": "928748ac769b519f6b964f58156bcd74d3d295089cbe26c8d565bf856f0b603f",
+  "config": {
+    "pivots": [
+      "fr",
+      "de"
+    ],
+    "forward_model": "Helsinki-NLP/opus-mt-en-{pivot}",
+    "backward_model": "Helsinki-NLP/opus-mt-{pivot}-en",
+    "num_beams": 6,
+    "num_return_sequences": 3,
+    "max_new_tokens": 128,
+    "batch_size": 16,
+    "tau": 0.8,
+    "tau_grid": [
+      0.7,
+      0.75,
+      0.8,
+      0.85,
+      0.9,
+      0.95
+    ]
+  },
+  "similarity_model": "sentence-transformers/all-mpnet-base-v2",
+  "translation_models": {
+    "Helsinki-NLP/opus-mt-en-fr": "dd7f6540a7a48a7f4db59e5c0b9c42c8eea67f18",
+    "Helsinki-NLP/opus-mt-fr-en": "c4aed37b318c763fd177aa449b44e3b783cc6c02",
+    "Helsinki-NLP/opus-mt-en-de": "6183067f769a302e3861815543b9f312c71b0ca4",
+    "Helsinki-NLP/opus-mt-de-en": "1a922f3b32a8e809e17a47d4b32142d8105924e5"
+  },
+  "transformers_version": "4.57.6",
+  "device": "cpu",
+  "stats": {
+    "n_examples": 500,
+    "n_candidates": 6728,
+    "candidates_per_example_mean": 13.456,
+    "n_examples_without_candidate": 0,
+    "n_examples_with_candidate_above_tau": 483,
+    "similarity_quantiles": {
+      "0.1": 0.677510005235672,
+      "0.25": 0.8081752359867096,
+      "0.5": 0.9024809002876282,
+      "0.75": 0.9520941823720932,
+      "0.9": 0.9761194705963134
+    },
+    "roundtrip_rate": 0.996,
+    "generation_s": 2542.998174905777
+  }
+}
