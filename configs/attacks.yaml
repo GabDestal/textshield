@@ -52,3 +52,29 @@ backtranslation:
   # manual calibration (doc, section 3); the curve over tau_grid is reported for every run.
   tau: 0.80
   tau_grid: [0.70, 0.75, 0.80, 0.85, 0.90, 0.95]
+
+  # --- tau selection rule, PRE-REGISTERED (written 2026-12-08, before any labelling) ---------
+  # Labelling: calibration_per_bin pool candidates per similarity bin (results/labelling/),
+  # annotated label_preserved yes / no / unsure without seeing model predictions.
+  # Rule (src.evaluation.select_tau):
+  #   1. Per bin, preservation = #yes / #labelled ("unsure" counts as NOT preserved).
+  #   2. tau = lower edge of the lowest bin with preservation >= min_label_preservation,
+  #      provided every higher bin also meets it (so every candidate tau admits comes from a
+  #      bin that passed; a non-monotone pattern cannot select a low tau).
+  #   3. No qualifying bin: no tau is valid; the attack is reported as the ASR-vs-tau curve
+  #      only, with that stated.
+  # Then `tau` above is set to the result and the back-translation runs are redone (new tau =
+  # new run definition, so old runs are archived, not overwritten).
+  # Caveat: 20 per bin -> 18/20 needed; a binomial 95% CI on 18/20 is about [0.68, 0.99].
+  calibration_bins: [0.70, 0.80, 0.85, 0.90, 0.95, 1.0]   # last bin closed: [0.95, 1.0]
+  calibration_per_bin: 20
+  min_label_preservation: 0.90
+
+# One manual-labelling sheet (src.evaluation --export-labelling): the tau calibration
+# candidates above + successful TextAttack attacks for the error analysis (CLAUDE.md: >= 100
+# labelled successful attacks). Model predictions are not shown to the annotator.
+labelling:
+  seed: 42                     # sampling seed and the only training seed sampled
+  models: [tfidf_logreg_sst2, bilstm_sst2, distilbert_sst2, roberta_sst2]
+  attacks: [deepwordbug, textfooler, pwws]
+  n_attacks: 100               # 12 model x attack cells: 8 each + 1 extra per model (25 per model)

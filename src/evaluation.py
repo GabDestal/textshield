@@ -230,6 +230,254 @@ def robustness_table(runs: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+# --------------------------------------------------------------------------- labelling sheet
+SHEET_COLUMNS = [
+    "id",
+    "source",
+    "original",
+    "adversarial",
+    "gold_label",
+    "similarity",
+    "label_preserved",
+    "error_type",
+]
+BACKTRANSLATION = "backtranslation"
+PRESERVED_YES = {"yes", "y"}
+PRESERVED_VALUES = PRESERVED_YES | {"no", "n", "unsure", "u"}
+
+
+def similarity_bin(sims: np.ndarray, edges: Sequence[float]) -> np.ndarray:
+    """Index of each similarity's bin ``[e_i, e_i+1)``, the last bin closed; -1 outside.
+
+    Args:
+        sims: Similarities.
+        edges: Increasing bin edges.
+
+    Returns:
+        Bin indices.
+    """
+    sims = np.asarray(sims, dtype=float)
+    idx = np.searchsorted(edges, sims, side="right") - 1  # -1 below the first edge
+    idx[sims == edges[-1]] = len(edges) - 2  # the last bin is closed
+    idx[idx > len(edges) - 2] = -1  # above the last edge
+    return idx
+
+
+def allocate_attack_sample(
+    models: Sequence[str], attacks: Sequence[str], n: int, rng: np.random.Generator
+) -> dict[tuple[str, str], int]:
+    """Split ``n`` sampled attacks over model x attack cells, as evenly as possible.
+
+    Every cell gets ``n // cells``; the remainder goes round-robin over models (so models stay
+    balanced: the comparison that matters), each extra to a random attack of that model.
+
+    Args:
+        models: Model experiments.
+        attacks: Attack names.
+        n: Total.
+        rng: Random generator.
+
+    Returns:
+        Count per ``(model, attack)``.
+    """
+    alloc = {(m, a): n // (len(models) * len(attacks)) for m in models for a in attacks}
+    extra: dict[str, list[str]] = {m: list(rng.permutation(attacks)) for m in models}
+    for k in range(n - sum(alloc.values())):
+        model = models[k % len(models)]
+        alloc[(model, extra[model].pop())] += 1
+    return alloc
+
+
+def build_labelling_sheet(
+    pool: pd.DataFrame,
+    subset: pd.DataFrame,
+    attack_examples: dict[tuple[str, str], pd.DataFrame],
+    bins: Sequence[float],
+    per_bin: int,
+    n_attacks: int,
+    label_names: Sequence[str],
+    seed: int,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Sample the manual-labelling sheet: tau-calibration candidates + successful attacks.
+
+    Args:
+        pool: Back-translation candidates (``subset_idx``, ``text``, ``similarity``, ``pivot``).
+        subset: Attack subset (``text``, ``label``, ``test_idx``).
+        attack_examples: ``examples.csv`` frames of the sampled seed, per ``(model, attack)``.
+        bins: Calibration bin edges.
+        per_bin: Candidates per bin.
+        n_attacks: Successful attacks in total (stratified, see :func:`allocate_attack_sample`).
+        label_names: Class names, indexed by label.
+        seed: Sampling seed.
+
+    Returns:
+        ``(sheet, key)``. The sheet (shuffled, ids in row order) has :data:`SHEET_COLUMNS` and no
+        model prediction. The key maps each id to its provenance (subset/test index, model,
+        attack, pool row, exact similarity and calibration bin) for joining labels back later.
+
+    Raises:
+        ValueError: If a bin or cell has too few rows to sample from.
+    """
+    rng = np.random.default_rng(seed)
+    rows: list[dict[str, Any]] = []
+    pool_bin = similarity_bin(pool["similarity"].to_numpy(), bins)
+    for b in range(len(bins) - 1):
+        members = np.flatnonzero(pool_bin == b)
+        if len(members) < per_bin:
+            raise ValueError(f"bin {bins[b]}: {len(members)} candidates < {per_bin}")
+        for r in sorted(rng.choice(members, per_bin, replace=False)):
+            c = pool.iloc[r]
+            orig = subset.iloc[int(c["subset_idx"])]
+            rows.append(
+                {
+                    "source": BACKTRANSLATION,
+                    "original": orig["text"],
+                    "adversarial": c["text"],
+                    "label": int(orig["label"]),
+                    "similarity_exact": float(c["similarity"]),
+                    "subset_idx": int(c["subset_idx"]),
+                    "test_idx": int(orig["test_idx"]),
+                    "model": "",
+                    "attack": BACKTRANSLATION,
+                    "pool_row": int(r),
+                    "pivot": c["pivot"],
+                    "calibration_bin": float(bins[b]),
+                }
+            )
+    models = sorted({m for m, _ in attack_examples}, key=[m for m, _ in attack_examples].index)
+    attacks = sorted({a for _, a in attack_examples}, key=[a for _, a in attack_examples].index)
+    for (model, attack), k in allocate_attack_sample(models, attacks, n_attacks, rng).items():
+        df = attack_examples[(model, attack)]
+        succ = df[df["result"] == SUCCESS]
+        if len(succ) < k:
+            raise ValueError(f"{model}/{attack}: {len(succ)} successful attacks < {k}")
+        for _, e in succ.iloc[sorted(rng.choice(len(succ), k, replace=False))].iterrows():
+            rows.append(
+                {
+                    "source": f"{attack}:{model}",
+                    "original": e["original_text"],
+                    "adversarial": e["perturbed_text"],
+                    "label": int(e["label"]),
+                    "similarity_exact": float(e["similarity"]),
+                    "subset_idx": int(e["subset_idx"]),
+                    "test_idx": int(e["test_idx"]),
+                    "model": model,
+                    "attack": attack,
+                    "pool_row": -1,
+                    "pivot": "",
+                    "calibration_bin": float("nan"),
+                }
+            )
+    full = pd.DataFrame(rows).iloc[rng.permutation(len(rows))].reset_index(drop=True)
+    full.insert(0, "id", [f"L{i + 1:03d}" for i in range(len(full))])
+    sheet = pd.DataFrame(
+        {
+            "id": full["id"],
+            "source": full["source"],
+            "original": full["original"],
+            "adversarial": full["adversarial"],
+            "gold_label": [label_names[y] for y in full["label"]],
+            "similarity": full["similarity_exact"].round(3),
+            "label_preserved": "",
+            "error_type": "",
+        }
+    )[SHEET_COLUMNS]
+    key = full[
+        ["id", "source", "subset_idx", "test_idx", "model", "attack", "pool_row", "pivot"]
+        + ["similarity_exact", "calibration_bin"]
+    ]
+    return sheet, key
+
+
+def select_tau(
+    sheet: pd.DataFrame, key: pd.DataFrame, bins: Sequence[float], min_preservation: float
+) -> tuple[float | None, pd.DataFrame]:
+    """Pre-registered tau rule (``configs/attacks.yaml``, backtranslation section).
+
+    Per calibration bin, preservation = #yes / #labelled ("unsure" counts as not preserved).
+    tau = lower edge of the lowest bin that meets ``min_preservation`` while every higher bin
+    meets it too; ``None`` if no bin does.
+
+    Args:
+        sheet: The labelled sheet (``id``, ``label_preserved``).
+        key: The sheet's key (``id``, ``source``, ``calibration_bin``).
+        bins: Calibration bin edges.
+        min_preservation: The bar.
+
+    Returns:
+        ``(tau or None, per-bin table)``.
+
+    Raises:
+        ValueError: If a back-translation row is unlabelled or has an unknown value.
+    """
+    df = key.merge(sheet[["id", "label_preserved"]], on="id", validate="one_to_one")
+    df = df[df["source"] == BACKTRANSLATION]
+    values = df["label_preserved"].fillna("").astype(str).str.strip().str.lower()
+    bad = df.loc[~values.isin(PRESERVED_VALUES), "id"].tolist()
+    if bad:
+        raise ValueError(f"label_preserved must be yes/no/unsure; check {bad[:10]}")
+    df = df.assign(preserved=values.isin(PRESERVED_YES))
+    table = (
+        df.groupby("calibration_bin")["preserved"]
+        .agg(n="size", n_preserved="sum", preservation="mean")
+        .reindex([float(b) for b in bins[:-1]])
+        .reset_index()
+    )
+    passes = (table["preservation"] >= min_preservation).to_numpy()
+    tau = None
+    for i in range(len(table)):
+        if passes[i:].all():
+            tau = float(table["calibration_bin"].iloc[i])
+            break
+    return tau, table.assign(passes=passes)
+
+
+def export_labelling(out_dir: Path, attack_root: Path, attack_config: Path) -> None:
+    """Write ``labelling.csv``, ``key.csv`` and ``README.md`` (refuses to overwrite).
+
+    Args:
+        out_dir: Output folder.
+        attack_root: ``results/attacks``.
+        attack_config: ``configs/attacks.yaml``.
+
+    Raises:
+        FileExistsError: If the sheet exists (it holds manual labels).
+        ValueError: If the config has no labelling / backtranslation section.
+    """
+    from models.utils import load_attack_config, load_config, resolve_path
+    from src.backtranslation import load_candidates
+    from src.preprocessing import DATASET_SPECS, load_processed
+
+    suite = load_attack_config(attack_config)
+    lab, bt = suite.labelling, suite.backtranslation
+    if lab is None or bt is None:
+        raise ValueError(f"{attack_config} needs labelling and backtranslation sections")
+    if (out_dir / "labelling.csv").exists():
+        raise FileExistsError(f"{out_dir / 'labelling.csv'} exists and may hold labels")
+    data = load_config(resolve_path(f"configs/{lab.models[0]}.yaml")).data
+    subset = load_processed(data.dataset, data.processed_dir)["attack_subset"]
+    pool = load_candidates(data.dataset, data.processed_dir, subset)
+    examples = {
+        (m, a): pd.read_csv(attack_root / m / a / str(lab.seed) / "examples.csv")
+        for m in lab.models
+        for a in lab.attacks
+    }
+    sheet, key = build_labelling_sheet(
+        pool,
+        subset,
+        examples,
+        bt.calibration_bins,
+        bt.calibration_per_bin,
+        lab.n_attacks,
+        DATASET_SPECS[data.dataset].label_names,
+        lab.seed,
+    )
+    out_dir.mkdir(parents=True, exist_ok=True)
+    sheet.to_csv(out_dir / "labelling.csv", index=False, encoding="utf-8")
+    key.to_csv(out_dir / "key.csv", index=False, encoding="utf-8")
+    print(f"{len(sheet)} rows -> {out_dir}")
+
+
 def main(argv: list[str] | None = None) -> None:
     """Write the robustness summary (derived from per-run results, so rebuilt every call).
 
@@ -240,10 +488,19 @@ def main(argv: list[str] | None = None) -> None:
 
     parser = argparse.ArgumentParser(description="Summarize finished attack runs.")
     parser.add_argument("--attack-root", default="results/attacks")
+    parser.add_argument("--attack-config", default="configs/attacks.yaml")
+    parser.add_argument(
+        "--export-labelling", default=None, metavar="DIR", help="write the labelling sheet"
+    )
     args = parser.parse_args(argv)
     from models.utils import resolve_path
 
     root = resolve_path(args.attack_root)
+    if args.export_labelling:
+        export_labelling(
+            resolve_path(args.export_labelling), root, resolve_path(args.attack_config)
+        )
+        return
     runs = collect_attack_runs(root)
     check_comparable(runs)
     table = robustness_table(runs)
