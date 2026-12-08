@@ -270,6 +270,9 @@ class BacktranslationConfig:
         batch_size: Sentences per translation call.
         tau: Similarity threshold: only candidates at least this similar may be used.
         tau_grid: Thresholds of the reported ASR-vs-tau curve.
+        calibration_bins: Similarity bin edges for the manual tau calibration (last bin closed).
+        calibration_per_bin: Candidates labelled per bin.
+        min_label_preservation: Pre-registered bar of the tau rule (see ``select_tau``).
     """
 
     pivots: list[str]
@@ -281,6 +284,26 @@ class BacktranslationConfig:
     batch_size: int
     tau: float
     tau_grid: list[float]
+    calibration_bins: list[float]
+    calibration_per_bin: int
+    min_label_preservation: float
+
+
+@dataclass(frozen=True)
+class LabellingConfig:
+    """Manual-labelling sheet (tau calibration + error analysis of successful attacks).
+
+    Attributes:
+        seed: Sampling seed, and the only training seed whose attacks are sampled.
+        models: Model experiments whose successful attacks are sampled.
+        attacks: TextAttack recipes whose successful attacks are sampled.
+        n_attacks: Successful attacks in the sheet, stratified by model x attack.
+    """
+
+    seed: int
+    models: list[str]
+    attacks: list[str]
+    n_attacks: int
 
 
 @dataclass(frozen=True)
@@ -296,6 +319,7 @@ class AttackSuiteConfig:
         recipes: Available recipes.
         similarity: Similarity metric settings.
         backtranslation: Settings of the back-translation attack (if a recipe uses it).
+        labelling: Manual-labelling sheet settings.
     """
 
     query_budget: int
@@ -305,6 +329,7 @@ class AttackSuiteConfig:
     recipes: list[RecipeConfig]
     similarity: SimilarityConfig
     backtranslation: BacktranslationConfig | None = None
+    labelling: LabellingConfig | None = None
 
     def recipe(self, name: str) -> RecipeConfig:
         """Look a recipe up by name.
@@ -533,8 +558,12 @@ def load_attack_config(path: str | Path) -> AttackSuiteConfig:
             raise ValueError("backtranslation: pivots, num_beams, max_new_tokens, batch_size")
         if not 0 < bt.num_return_sequences <= bt.num_beams:
             raise ValueError("backtranslation.num_return_sequences must be in 1..num_beams")
-        if not all(-1.0 <= t <= 1.0 for t in [bt.tau, *bt.tau_grid]):
+        if not all(-1.0 <= t <= 1.0 for t in [bt.tau, *bt.tau_grid, *bt.calibration_bins]):
             raise ValueError("backtranslation tau values are cosines, in [-1, 1]")
+        if sorted(bt.calibration_bins) != bt.calibration_bins or len(bt.calibration_bins) < 2:
+            raise ValueError("backtranslation.calibration_bins must be >= 2 increasing edges")
+        if not 0 < bt.min_label_preservation <= 1 or bt.calibration_per_bin <= 0:
+            raise ValueError("min_label_preservation in (0, 1], calibration_per_bin > 0")
     return cfg
 
 

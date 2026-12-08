@@ -412,3 +412,99 @@ def test_backtranslation_run_resumes_and_pins_pool(tmp_path: Path) -> None:
     other = make_run_info("stub", bt, SUITE, 0, ckpt, subset, cands.assign(similarity=0.99))
     with pytest.raises(RuntimeError, match="different run"):
         run_attack(KeywordClassifier(), subset, bt, SUITE, 0, tmp_path / "r", other)
+
+
+# --------------------------------------------------------------------------- labelling sheet
+def test_similarity_bin_edges() -> None:
+    from src.evaluation import similarity_bin
+
+    edges = [0.7, 0.8, 0.85, 0.9, 0.95, 1.0]
+    got = similarity_bin(np.array([0.69, 0.7, 0.7999, 0.8, 0.95, 1.0, 1.01]), edges)
+    assert got.tolist() == [-1, 0, 0, 1, 4, 4, -1]
+
+
+def test_allocate_attack_sample_balances_models() -> None:
+    from src.evaluation import allocate_attack_sample
+
+    models, attacks = ["a", "b", "c", "d"], ["x", "y", "z"]
+    alloc = allocate_attack_sample(models, attacks, 100, np.random.default_rng(0))
+    assert sum(alloc.values()) == 100 and set(alloc.values()) == {8, 9}
+    assert all(sum(v for (m, _), v in alloc.items() if m == mm) == 25 for mm in models)
+
+
+def _sheet_inputs() -> tuple:  # type: ignore[type-arg]
+    rng = np.random.default_rng(0)
+    subset = pd.DataFrame(
+        {"test_idx": range(10), "text": [f"s{i} ." for i in range(10)], "label": [0, 1] * 5}
+    )
+    pool = pd.DataFrame(
+        {
+            "subset_idx": rng.integers(0, 10, 300),
+            "text": [f"c{i} ." for i in range(300)],
+            "similarity": rng.uniform(0.6, 1.0, 300),
+            "pivot": "fr",
+        }
+    )
+    ex = {
+        (m, a): pd.DataFrame(
+            {
+                "result": ["successful"] * 12 + ["failed"] * 3,
+                "original_text": [f"s{i % 10} ." for i in range(15)],
+                "perturbed_text": [f"{m}-{a}-{i}" for i in range(15)],
+                "label": [i % 2 for i in range(15)],
+                "similarity": 0.9,
+                "subset_idx": [i % 10 for i in range(15)],
+                "test_idx": [i % 10 for i in range(15)],
+            }
+        )
+        for m in ("m1", "m2")
+        for a in ("dwb", "tf", "pwws")
+    }
+    return pool, subset, ex
+
+
+def test_labelling_sheet_is_blind_balanced_and_reproducible() -> None:
+    from src.evaluation import SHEET_COLUMNS, build_labelling_sheet
+
+    pool, subset, ex = _sheet_inputs()
+    bins = [0.7, 0.8, 0.85, 0.9, 0.95, 1.0]
+    sheet, key = build_labelling_sheet(pool, subset, ex, bins, 4, 20, ("neg", "pos"), 42)
+    assert list(sheet.columns) == SHEET_COLUMNS  # no prediction column
+    assert len(sheet) == 5 * 4 + 20 and sheet["id"].is_unique
+    bt = key[key["source"] == "backtranslation"]
+    assert bt.groupby("calibration_bin").size().tolist() == [4] * 5
+    assert (bt["similarity_exact"] >= 0.7).all()
+    assert key[key["source"] != "backtranslation"].groupby("model").size().tolist() == [10, 10]
+    assert set(sheet["gold_label"]) == {"neg", "pos"}
+    assert (sheet["label_preserved"] == "").all()
+    assert not sheet["source"].head(20).eq("backtranslation").all()  # shuffled
+    again, _ = build_labelling_sheet(pool, subset, ex, bins, 4, 20, ("neg", "pos"), 42)
+    pd.testing.assert_frame_equal(sheet, again)
+
+
+def test_select_tau_rule() -> None:
+    from src.evaluation import select_tau
+
+    bins = [0.7, 0.8, 0.9, 1.0]
+    key = pd.DataFrame(
+        {
+            "id": [f"L{i}" for i in range(30)],
+            "source": ["backtranslation"] * 30,
+            "calibration_bin": [0.7] * 10 + [0.8] * 10 + [0.9] * 10,
+        }
+    )
+
+    def labelled(pattern: list[int]) -> pd.DataFrame:  # yes count per bin out of 10
+        vals = []
+        for k in pattern:
+            vals += ["yes"] * k + ["unsure"] * (10 - k)
+        return pd.DataFrame({"id": key["id"], "label_preserved": vals})
+
+    assert select_tau(labelled([9, 9, 10]), key, bins, 0.9)[0] == 0.7
+    assert select_tau(labelled([8, 9, 10]), key, bins, 0.9)[0] == 0.8
+    assert select_tau(labelled([9, 8, 10]), key, bins, 0.9)[0] == 0.9  # higher bin must pass too
+    tau, table = select_tau(labelled([5, 5, 8]), key, bins, 0.9)
+    assert tau is None and table["n"].tolist() == [10, 10, 10]
+    blank = labelled([9, 9, 9]).assign(label_preserved=[""] + ["yes"] * 29)
+    with pytest.raises(ValueError, match="yes/no/unsure"):
+        select_tau(blank, key, bins, 0.9)
