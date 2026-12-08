@@ -171,3 +171,20 @@ def test_attack_config_rejects_duplicates(tmp_path: Path) -> None:
     p.write_text(yaml.safe_dump(raw), encoding="utf-8")
     with pytest.raises(ValueError, match="Duplicate"):
         load_attack_config(p)
+
+
+def test_attack_config_backtranslation_section(tmp_path: Path) -> None:
+    raw = load_raw_config(CONFIGS / "attacks.yaml")
+    assert (
+        load_attack_config(CONFIGS / "attacks.yaml").recipe("backtranslation").textattack_recipe
+        is None
+    )
+    p = tmp_path / "a.yaml"
+    no_section = {k: v for k, v in raw.items() if k != "backtranslation"}
+    p.write_text(yaml.safe_dump(no_section), encoding="utf-8")
+    with pytest.raises(ValueError, match="backtranslation section"):
+        load_attack_config(p)
+    raw["backtranslation"]["num_return_sequences"] = raw["backtranslation"]["num_beams"] + 1
+    p.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    with pytest.raises(ValueError, match="num_return_sequences"):
+        load_attack_config(p)

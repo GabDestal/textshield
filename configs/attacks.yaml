@@ -26,6 +26,8 @@ recipes:
     textattack_recipe: TextFoolerJin2019
   - name: pwws                 # word level: WordNet synonyms, saliency-weighted greedy order
     textattack_recipe: PWWSRen2019
+  - name: backtranslation      # sentence level: our own, settings in `backtranslation` below
+    textattack_recipe: null
 
 # Reporting metric, independent of every attack's own constraints (TextFooler's USE filter
 # would otherwise grade its own outputs). Also the similarity used by the back-translation
@@ -33,3 +35,20 @@ recipes:
 similarity:
   model_name: sentence-transformers/all-mpnet-base-v2
   batch_size: 64
+
+# Sentence-level attack of our own (docs/backtranslation_attack.md). Candidates are generated
+# once per dataset (python -m src.backtranslation) and cached under data/processed/<dataset>/.
+backtranslation:
+  pivots: [fr, de]
+  forward_model: Helsinki-NLP/opus-mt-en-{pivot}
+  backward_model: Helsinki-NLP/opus-mt-{pivot}-en
+  # Plain beam search, deterministic. Diverse beam search now needs trust_remote_code (Hub code)
+  # in transformers >= 4.56; diversity comes from 2 pivots x 3 forward x 3 backward hypotheses.
+  num_beams: 6
+  num_return_sequences: 3      # per hop: up to 2 x 3 x 3 = 18 candidates per sentence
+  max_new_tokens: 128          # inputs <= 61 tokens; only 2 degenerate "* * *" loops reach it (sim < 0.8)
+  batch_size: 16
+  # A candidate is usable only if cosine(original, candidate) >= tau. Placeholder until the
+  # manual calibration (doc, section 3); the curve over tau_grid is reported for every run.
+  tau: 0.80
+  tau_grid: [0.70, 0.75, 0.80, 0.85, 0.90, 0.95]

@@ -11,5 +11,8 @@ data/processed/*
 !data/processed/*/
 data/processed/*/*
 !data/processed/*/manifest.json
+# back-translation candidates: committed, since GPU/CPU beam search and similarity scores are
+# not bit-reproducible and every attack run pins the pool's hash (docs/backtranslation_attack.md)
+!data/processed/*/backtranslation_candidates.*
 checkpoints/
 logs/

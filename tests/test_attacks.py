@@ -298,3 +298,117 @@ def test_check_comparable_rejects_mixed_budgets() -> None:
         check_comparable(ok.assign(query_budget=[2000, 100]))
     with pytest.raises(ValueError, match="attack_subset"):
         check_comparable(ok.assign(attack_subset_sha256=["a", "b"]))
+
+
+# --------------------------------------------------------------------------- back-translation
+class KeywordClassifier:
+    """Stub: positive (1) iff "good" in the text; flips are easy to script."""
+
+    def predict_proba(self, texts: list[str]) -> np.ndarray:
+        pos = np.array([0.9 if "good" in t.split() else 0.1 for t in texts])
+        return np.stack([1 - pos, pos], axis=1)
+
+
+def _cands(rows: list[tuple[int, str, float]]) -> pd.DataFrame:
+    return pd.DataFrame(
+        [{"subset_idx": i, "pivot": "fr", "text": t, "similarity": s} for i, t, s in rows],
+        columns=["subset_idx", "pivot", "text", "similarity"],
+    )
+
+
+def _bt_record(text: str, label: int, rows: list[tuple[str, float]], tau: float = 0.8) -> dict:
+    from src.attacks import backtranslation_record
+
+    cands = _cands([(0, t, s) for t, s in rows])
+    return backtranslation_record(KeywordClassifier(), text, label, cands, tau, 0, 0, 2000)
+
+
+def test_backtranslation_success_reports_most_similar_flip() -> None:
+    rec = _bt_record(
+        "a good film .",
+        1,
+        [("a great film .", 0.95), ("a fine movie .", 0.85), ("a nice film .", 0.90)],
+    )
+    assert rec["result"] == "successful"
+    assert rec["perturbed_text"] == "a great film ." and rec["pert_pred"] == 0
+    assert rec["num_queries"] == 4 and rec["n_kept"] == 3
+    assert rec["max_flip_similarity"] == 0.95
+    assert rec["n_words_changed"] == 1 and rec["words_changed"] == "good -> great"
+
+
+def test_backtranslation_respects_tau_and_counts_no_candidate() -> None:
+    below = _bt_record("a good film .", 1, [("a great film .", 0.7), ("a good movie .", 0.9)])
+    assert below["result"] == "failed" and below["n_kept"] == 1
+    assert below["perturbed_text"] == "a good movie ."  # best usable attempt
+    assert below["max_flip_similarity"] == 0.7  # flips only below tau: counted in the curve
+    none = _bt_record("a good film .", 1, [])
+    assert none["result"] == "failed" and none["n_kept"] == 0
+    assert none["perturbed_text"] == "a good film ." and none["num_queries"] == 1
+    skipped = _bt_record("a bad film .", 1, [("a good film .", 0.9)])
+    assert skipped["result"] == "skipped" and skipped["perturbed_text"] == ""
+    assert np.isnan(skipped["max_flip_similarity"])
+
+
+def test_backtranslation_word_edit_distance_handles_length_change() -> None:
+    rec = _bt_record("a good film .", 1, [("this film is a great one .", 0.9)])
+    assert rec["n_words_changed"] == 5  # Levenshtein over words, not position-wise
+    assert rec["pct_words_perturbed"] == 125.0
+
+
+def test_tau_curve_matches_attack_at_tau() -> None:
+    from src.attacks import tau_curve
+
+    df = pd.DataFrame(
+        {
+            "result": ["successful", "failed", "failed", "skipped"],
+            "max_flip_similarity": [0.9, 0.75, np.nan, np.nan],
+        }
+    )
+    curve = {c["tau"]: c for c in tau_curve(df, [0.7, 0.8, 0.95])}
+    assert curve[0.8]["attack_success_rate"] == pytest.approx(1 / 3)
+    assert curve[0.7]["attack_success_rate"] == pytest.approx(2 / 3)
+    assert curve[0.95]["attack_success_rate"] == 0
+    assert curve[0.7]["accuracy_under_attack"] == pytest.approx(1 / 4)
+
+
+def test_backtranslation_run_resumes_and_pins_pool(tmp_path: Path) -> None:
+    from src.attacks import make_run_info
+
+    bt = SUITE.recipe("backtranslation")
+    subset = pd.DataFrame(
+        {"test_idx": [5, 6, 7], "text": ["a good film .", "good .", "bad ."], "label": [1, 1, 1]}
+    )
+    cands = _cands([(0, "a great film .", 0.9), (1, "great .", 0.5)])
+    ckpt = tmp_path / "ckpt"
+    ckpt.mkdir()
+    (ckpt / "w").write_text("x")
+    info = make_run_info("stub", bt, SUITE, 0, ckpt, subset, cands)
+    assert info["tau"] == SUITE.backtranslation.tau and len(info["candidates_sha256"]) == 64
+
+    def run(**kw):  # type: ignore[no-untyped-def]
+        return run_attack(
+            KeywordClassifier(),
+            subset,
+            bt,
+            SUITE,
+            0,
+            tmp_path / "r",
+            info,
+            fake_similarity,
+            candidates=cands,
+            **kw,
+        )
+
+    assert run(max_new=1) is None
+    out = run()
+    m = out["metrics"]
+    assert (m["n_successful"], m["n_failed"], m["n_skipped"]) == (1, 1, 1)
+    assert m["n_no_candidate"] == 1  # "good ." has only a candidate below tau
+    taus = [c["tau"] for c in m["tau_curve"]]
+    assert taus == SUITE.backtranslation.tau_grid
+    at_tau = next(c for c in m["tau_curve"] if c["tau"] == SUITE.backtranslation.tau)
+    assert at_tau["attack_success_rate"] == m["attack_success_rate"]
+
+    other = make_run_info("stub", bt, SUITE, 0, ckpt, subset, cands.assign(similarity=0.99))
+    with pytest.raises(RuntimeError, match="different run"):
+        run_attack(KeywordClassifier(), subset, bt, SUITE, 0, tmp_path / "r", other)

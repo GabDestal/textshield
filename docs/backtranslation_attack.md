@@ -1,8 +1,8 @@
-# Sentence-level attack: back-translation paraphrases (design, not yet run)
+# Sentence-level attack: back-translation paraphrases
 
 Complements the character-level (DeepWordBug) and word-level (TextFooler, PWWS) TextAttack
-recipes with a sentence-level attack of our own. To be implemented and run on Colab after the
-transformer runs. Nothing here is a result yet.
+recipes with a sentence-level attack of our own. Implemented in `src/backtranslation.py`
+(candidate generation) and `src/attacks.py` (the attack); settings in `configs/attacks.yaml`.
 
 ## Threat model
 
@@ -21,21 +21,30 @@ For every example of the attack subset (500, `data.split_seed`):
 2. **Translate** en → pivot → en with Helsinki-NLP MarianMT (`opus-mt-en-{fr,de}` and
    `opus-mt-{fr,de}-en`):
    - 2 pivots (fr, de);
-   - deterministic diverse beam search: `num_beams=6`, `num_beam_groups=3`, `diversity_penalty=0.5`;
-   - 3 hypotheses per hop.
+   - deterministic beam search: `num_beams=6`, the 3 best hypotheses per hop.
+   - *Changed from the first design (diverse beam search, 3 groups):* in transformers >= 4.56,
+     group beam search was moved to a Hub repository and needs `trust_remote_code=True`, i.e.
+     running unpinned downloaded code. Plain beam search needs none, and diversity still comes
+     from 2 pivots x 3 forward x 3 backward hypotheses.
 
    That gives up to 2 × 3 × 3 = 18 candidates per example. Exact duplicates and the original
    itself are removed.
 3. **Re-tokenize** every candidate into SST-2 format: lowercase, clitics and punctuation split
-   (the inverse of step 1). Without this, a flip could come from `it's` vs `it 's` alone. That
+   (the inverse of step 1). Steps 1 and 3 use NLTK's Treebank detokenizer/tokenizer, the
+   conventions SST-2 was tokenized with. Without this, a flip could come from `it's` vs `it 's` alone. That
    would be a formatting attack on TF-IDF/BiLSTM vocabularies, not a paraphrase attack.
    - Control: report how often `retok(detok(x)) == x` on the subset. It should be about 100%;
-     any gap is noise that the attack would otherwise get credit for.
+     any gap is noise that the attack would otherwise get credit for. Measured: 498/500 (the
+     two misses: `ol'` and a doubled final `. .`).
 4. **Score similarity** of each candidate to the original, with the reporting model of
    `configs/attacks.yaml` (`all-mpnet-base-v2` cosine).
 5. **Cache** everything to `data/processed/sst2/backtranslation_candidates.parquet`
-   (subset_idx, pivot, beam ranks, text, similarity), with a manifest of model revisions and
-   generation parameters.
+   (subset_idx, pivot, beam ranks, pivot text, raw and re-tokenized text, similarity), with a
+   manifest (`backtranslation_candidates.json`) of model revisions, generation parameters and
+   pool statistics. The cache is **committed**: beam search and similarity scores are not
+   bit-identical across CPU/GPU, and every attack run pins the pool's hash.
+
+Command: `python -m src.backtranslation --dataset sst2` (refuses to overwrite without `--force`).
 
 Why generate once:
 
@@ -51,23 +60,35 @@ Why generate once:
 For each example the model classifies correctly (wrong ones are `skipped`, as in TextAttack):
 
 1. Keep the candidates with similarity ≥ τ.
-2. Classify them all. Each candidate counts as one query, so at most 18, far below the shared
-   `query_budget`.
+2. Classify them. Queries = 1 (the original, as TextAttack counts it) + the kept candidates,
+   so at most 19, far below the shared `query_budget`.
 3. **Successful** if at least one kept candidate is predicted ≠ gold label. Among the flipping
    candidates, report the one with the highest similarity (the most faithful adversarial
    example).
 4. **Failed** otherwise. Examples with no candidate above τ are also failed, counted separately
    as `n_no_candidate`: the attack had nothing valid to try.
 
+Every candidate, kept or not, is also classified outside the attacker's query count, to record
+`max_flip_similarity`: the similarity of the most similar misclassified candidate. An example is
+a success at threshold t iff `max_flip_similarity >= t`, which gives the ASR-vs-tau curve of
+section 3 from a single run (`tau_curve` in `metrics.json`).
+
 Output uses the same schema as the TextAttack runs:
 
 - `examples.csv` and `metrics.json` under `results/attacks/<model>/backtranslation/<seed>/`;
 - `src.evaluation.attack_metrics` unchanged, so the robustness table gets a fourth column;
 - `% words perturbed` uses word-level edit distance, not position-wise difference, because
-  paraphrases change length and word order.
+  paraphrases change length and word order. It can exceed 100% for long rewrites of short
+  sentences.
+- extra columns `n_candidates`, `n_kept`, `max_flip_similarity`, `pivot`; extra metrics
+  `n_no_candidate`, `candidates_per_example_mean`, `tau_curve`.
 
 The same resume, time-limit and `run.json` checks as `src/attacks.py` apply. The run definition
-includes the candidate-cache hash and τ.
+includes the candidate-pool hash and τ.
+
+Command: `python -m src.attacks --config configs/<model>.yaml --attacks backtranslation`. It is
+not in the configs' `attack.recipes`: changing them would change every finished training run's
+stored config.
 
 ## 3. The threshold τ: similarity is not label preservation
 
@@ -98,17 +119,13 @@ Sentence encoders are sensitive to surface form and nearly blind to polarity. So
 - **Fewer queries, so a lower ASR than TextFooler.** That is a property of a fluent,
   query-cheap attack, not a weakness of the models.
 
-## 5. Implementation plan
+## 5. Implementation
 
-- `src/backtranslation.py`:
-  - `detokenize`, `retokenize` (unit-tested round trip on the attack subset);
-  - `generate_candidates(subset, translator)` with an injectable translator, so tests use a
-    stub instead of MarianMT;
-  - a CLI that writes the cache.
-- `src/attacks.py`: a `backtranslation` recipe branch reading the cache. It writes the same
-  records, with `num_queries` = candidates classified.
-- `configs/attacks.yaml`: a `backtranslation:` section for:
-  - pivots and the 4 model names;
-  - beam settings and τ;
-  - the τ grid for the curve.
-- Colab: generation cell (GPU), then attacks for all 4 models.
+- `src/backtranslation.py`: `detokenize` / `retokenize`, `generate_candidates` with an injectable
+  translator (tests use a stub), `MarianTranslator`, the cache CLI.
+- `src/attacks.py`: `backtranslation_record` (one example), `tau_curve`, and the shared
+  resumable loop, which takes either a TextAttack recipe or this attack per example.
+- `configs/attacks.yaml`: recipe `backtranslation` (`textattack_recipe: null`) and the
+  `backtranslation:` section (pivots, model templates, beams, tau, tau grid).
+- Baselines run locally on CPU; transformers on Kaggle (`notebooks/kaggle_attacks.ipynb`,
+  `ATTACKS = ["backtranslation"]`).

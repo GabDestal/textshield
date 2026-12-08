@@ -235,11 +235,12 @@ class RecipeConfig:
 
     Attributes:
         name: Short name used in result paths (``results/attacks/<model>/<name>/<seed>``).
-        textattack_recipe: Class name in ``textattack.attack_recipes``.
+        textattack_recipe: Class name in ``textattack.attack_recipes``; ``None`` for our own
+            back-translation attack (settings in :class:`BacktranslationConfig`).
     """
 
     name: str
-    textattack_recipe: str
+    textattack_recipe: str | None = None
 
 
 @dataclass(frozen=True)
@@ -256,6 +257,33 @@ class SimilarityConfig:
 
 
 @dataclass(frozen=True)
+class BacktranslationConfig:
+    """Sentence-level back-translation attack (``docs/backtranslation_attack.md``).
+
+    Attributes:
+        pivots: Pivot languages (en -> pivot -> en).
+        forward_model: MarianMT name template for en -> pivot (``{pivot}`` is substituted).
+        backward_model: MarianMT name template for pivot -> en.
+        num_beams: Beam size of each translation hop.
+        num_return_sequences: Hypotheses kept per hop (candidates per pivot = its square).
+        max_new_tokens: Generation length cap per hop.
+        batch_size: Sentences per translation call.
+        tau: Similarity threshold: only candidates at least this similar may be used.
+        tau_grid: Thresholds of the reported ASR-vs-tau curve.
+    """
+
+    pivots: list[str]
+    forward_model: str
+    backward_model: str
+    num_beams: int
+    num_return_sequences: int
+    max_new_tokens: int
+    batch_size: int
+    tau: float
+    tau_grid: list[float]
+
+
+@dataclass(frozen=True)
 class AttackSuiteConfig:
     """Attack settings shared by every model (``configs/attacks.yaml``).
 
@@ -267,6 +295,7 @@ class AttackSuiteConfig:
             between our classifier and TextAttack's wrapper (numerical near-tie).
         recipes: Available recipes.
         similarity: Similarity metric settings.
+        backtranslation: Settings of the back-translation attack (if a recipe uses it).
     """
 
     query_budget: int
@@ -275,6 +304,7 @@ class AttackSuiteConfig:
     tie_tolerance: float
     recipes: list[RecipeConfig]
     similarity: SimilarityConfig
+    backtranslation: BacktranslationConfig | None = None
 
     def recipe(self, name: str) -> RecipeConfig:
         """Look a recipe up by name.
@@ -495,6 +525,16 @@ def load_attack_config(path: str | Path) -> AttackSuiteConfig:
     names = [r.name for r in cfg.recipes]
     if len(set(names)) != len(names):
         raise ValueError(f"Duplicate recipe names: {names}")
+    if any(r.textattack_recipe is None for r in cfg.recipes) and cfg.backtranslation is None:
+        raise ValueError("A recipe without textattack_recipe needs the backtranslation section")
+    bt = cfg.backtranslation
+    if bt is not None:
+        if not bt.pivots or min(bt.num_beams, bt.max_new_tokens, bt.batch_size) <= 0:
+            raise ValueError("backtranslation: pivots, num_beams, max_new_tokens, batch_size")
+        if not 0 < bt.num_return_sequences <= bt.num_beams:
+            raise ValueError("backtranslation.num_return_sequences must be in 1..num_beams")
+        if not all(-1.0 <= t <= 1.0 for t in [bt.tau, *bt.tau_grid]):
+            raise ValueError("backtranslation tau values are cosines, in [-1, 1]")
     return cfg
 
 
