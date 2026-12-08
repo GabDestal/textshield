@@ -104,6 +104,23 @@ Sentence encoders are sensitive to surface form and nearly blind to polarity. So
 1. **Calibrate τ by hand.** Draw 100 random candidates across the similarity range. Annotate
    "sentiment preserved?" without seeing model predictions. Choose the smallest τ for which
    ≥ 90% of candidates above it preserve the label. Default before calibration: τ = 0.80.
+
+   **Result (2026-12-08, `results/labelling/sst2_seed42/`, rule pre-registered in
+   `configs/attacks.yaml`):**
+
+   | Bin | [0.70, 0.80) | [0.80, 0.85) | [0.85, 0.90) | [0.90, 0.95) | [0.95, 1.0] |
+   |---|---|---|---|---|---|
+   | Preserved | 19/20 | 18/20 | 20/20 | 19/20 | 20/20 |
+
+   Every bin passes, so **τ = 0.70**. Two caveats:
+   - 0.70 is the lowest edge that was calibrated, so it is a floor set by the design, not an
+     estimated boundary. Candidates below 0.70 were never labelled or used.
+   - [0.80, 0.85) passes at exactly 18/20. With 20 rows per bin, a binomial 95% CI on 18/20 is
+     about [0.68, 0.99], so the rule cannot separate 90% from, say, 80% preservation.
+
+   Preservation does not fall with similarity in this range (5 failures out of 100, spread
+   across bins). The τ = 0.80 runs are archived in
+   `results/_archive/backtranslation_tau0.80/`.
 2. **Report ASR as a curve over τ** (0.70 to 0.95), not one number, so conclusions don't hinge
    on τ.
 3. **Audit every successful attack** in the error-analysis export: a flip caused by a genuine
