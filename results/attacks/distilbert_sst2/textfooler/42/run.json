@@ -1,0 +1,14 @@
+{
+  "model": "distilbert_sst2",
+  "attack": "textfooler",
+  "seed": 42,
+  "recipe": {
+    "name": "textfooler",
+    "textattack_recipe": "TextFoolerJin2019"
+  },
+  "query_budget": 2000,
+  "similarity_model": "sentence-transformers/all-mpnet-base-v2",
+  "checkpoint_sha256": "6cebe466b19a7656d48b26a8f4e3675e13083ddc8d7f6e90a6bec5a5c04cd054",
+  "attack_subset_sha256": "ca6dc1fd50fc7bcaea6088660755118c504ce20c1a8fb0bbd43f34a0805aafb8",
+  "textattack_version": "0.3.11"
+}

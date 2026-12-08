@@ -1,0 +1,14 @@
+{
+  "model": "roberta_sst2",
+  "attack": "pwws",
+  "seed": 44,
+  "recipe": {
+    "name": "pwws",
+    "textattack_recipe": "PWWSRen2019"
+  },
+  "query_budget": 2000,
+  "similarity_model": "sentence-transformers/all-mpnet-base-v2",
+  "checkpoint_sha256": "e88c14953db8e8a68eaccecb1dd1e5e870c454253504a346b4e96d6ecc62dacd",
+  "attack_subset_sha256": "ca6dc1fd50fc7bcaea6088660755118c504ce20c1a8fb0bbd43f34a0805aafb8",
+  "textattack_version": "0.3.11"
+}
