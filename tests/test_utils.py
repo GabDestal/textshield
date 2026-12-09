@@ -28,7 +28,8 @@ CONFIGS = REPO_ROOT / "configs"
 MODEL_CONFIGS = sorted(
     p
     for p in CONFIGS.glob("*.yaml")
-    if not p.name.startswith(("base_", "smoke_")) and p.name != "attacks.yaml"
+    if not p.name.startswith(("base_", "smoke_"))
+    and p.name not in ("attacks.yaml", "defenses.yaml")
 )
 
 

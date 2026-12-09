@@ -1,4 +1,4 @@
-"""Training: one entry point for every model type (clean training; adversarial in Phase 4).
+"""Training: one entry point for every model type (clean, or with a Phase 4 defense).
 
 Usage:
     python -m src.training --config configs/distilbert_sst2.yaml --seed 42
@@ -12,6 +12,10 @@ Neural models are trained with one generic loop (AdamW, linear warmup/decay, gra
 optional fp16 on CUDA, length-bucketed batches), evaluated on validation ``evals_per_epoch``
 times per epoch, and early-stopped on ``selection_metric``. The best checkpoint is re-loaded
 from disk for the final evaluation, so the reported numbers are those of the saved artefact.
+
+A config with a ``defense:`` section (Phase 4) trains the same model from scratch on the clean
+train split plus the defense's generated examples (``src.defenses.apply_defense``); what was
+added, and its hash, is logged under ``defense`` in ``metrics.json``.
 """
 
 from __future__ import annotations
@@ -315,6 +319,10 @@ def finished_run_matches(results_dir: Path, cfg: ExperimentConfig) -> bool:
     # The grid definition does not change a single run (extending a grid must reuse points).
     done.pop("tuning", None)
     want.pop("tuning", None)
+    # Runs finished before the optional `defense` section existed are clean runs.
+    if want.get("defense") is None:
+        want.pop("defense", None)
+        done.pop("defense", None)
     if done != want:
         raise RuntimeError(f"{results_dir} was produced by a different config; archive it first")
     return True
@@ -358,6 +366,11 @@ def run_training(
     set_seed(seed)
     dev = get_device(device)
     splits = splits or load_processed(cfg.data.dataset, cfg.data.processed_dir)
+    defense_info = None
+    if cfg.defense is not None:  # Phase 4: clean train split + the defense's added examples
+        from src.defenses import apply_defense
+
+        splits, defense_info = apply_defense(cfg, seed, splits)
     label_names = list(DATASET_SPECS[cfg.data.dataset].label_names)
     print(f"[{cfg.experiment_name} seed={seed}] device={dev} train={len(splits['train'])}")
 
@@ -376,6 +389,7 @@ def run_training(
         "device": str(dev),
         "hardware": hardware_info(dev),
         "data_sha256": {r: fingerprint(splits[r]) for r in ("train", "val")},
+        "defense": defense_info,
         "versions": {
             "python": platform.python_version(),
             "torch": torch.__version__,

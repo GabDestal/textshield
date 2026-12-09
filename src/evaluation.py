@@ -1,14 +1,16 @@
 """Metrics, bootstrap confidence intervals, McNemar tests, error-analysis export.
 
 Phase 2: clean-classification metrics. Phase 3: robustness metrics over attacked examples
-(TextAttack's definitions) and the model x attack summary table. Bootstrap CIs and McNemar tests
-come in Phase 4.
+(TextAttack's definitions), the model x attack summary table, the manual-labelling sheet and its
+error analysis. Phase 4: defended vs clean significance (paired bootstrap, primary, Holm-corrected;
+per-seed McNemar, secondary).
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+import re
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -478,6 +480,279 @@ def export_labelling(out_dir: Path, attack_root: Path, attack_config: Path) -> N
     print(f"{len(sheet)} rows -> {out_dir}")
 
 
+# --------------------------------------------------------------------------- significance
+BOOTSTRAP_CHUNK = 500  # resamples per vectorized chunk (memory: chunk x n indices)
+
+
+def paired_bootstrap(
+    a: np.ndarray, b: np.ndarray, n_boot: int, level: float, rng: np.random.Generator
+) -> dict[str, float]:
+    """Paired bootstrap over examples: CIs of both means and of ``mean(b) - mean(a)``.
+
+    The same resampled example indices are used for ``a`` and ``b`` (the pairing). The
+    two-sided p-value inverts the percentile interval: it is the smallest alpha at which the
+    ``1 - alpha`` interval of the difference excludes 0, ``2 * (1 + #{d* on the far side of 0})
+    / (1 + n_boot)``, capped at 1 (the ``+1`` keeps it away from an impossible 0).
+
+    Args:
+        a: Per-example values of the reference (e.g. clean model; seed-averaged 0/1).
+        b: Per-example values of the compared model, same examples in the same order.
+        n_boot: Resamples.
+        level: Confidence level, e.g. 0.95.
+        rng: Seeded generator.
+
+    Returns:
+        ``mean_a``, ``lo_a``, ``hi_a``, the same for ``b``, ``diff``, ``diff_lo``, ``diff_hi``,
+        ``p``.
+
+    Raises:
+        ValueError: If ``a`` and ``b`` differ in length or are empty.
+    """
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    if a.shape != b.shape or a.ndim != 1 or len(a) == 0:
+        raise ValueError(
+            f"paired vectors must be 1-D, non-empty, equal length: {a.shape} {b.shape}"
+        )
+    n = len(a)
+    ma, mb = np.empty(n_boot), np.empty(n_boot)
+    for start in range(0, n_boot, BOOTSTRAP_CHUNK):
+        idx = rng.integers(0, n, size=(min(BOOTSTRAP_CHUNK, n_boot - start), n))
+        ma[start : start + len(idx)] = a[idx].mean(axis=1)
+        mb[start : start + len(idx)] = b[idx].mean(axis=1)
+    d = mb - ma
+    q = [(1 - level) / 2, 1 - (1 - level) / 2]
+    n_le, n_ge = int((d <= 0).sum()), int((d >= 0).sum())
+    lo_a, hi_a = np.quantile(ma, q)
+    lo_b, hi_b = np.quantile(mb, q)
+    lo_d, hi_d = np.quantile(d, q)
+    return {
+        "mean_a": float(a.mean()),
+        "lo_a": float(lo_a),
+        "hi_a": float(hi_a),
+        "mean_b": float(b.mean()),
+        "lo_b": float(lo_b),
+        "hi_b": float(hi_b),
+        "diff": float(b.mean() - a.mean()),
+        "diff_lo": float(lo_d),
+        "diff_hi": float(hi_d),
+        "p": float(min(1.0, 2 * (1 + min(n_le, n_ge)) / (1 + n_boot))),
+    }
+
+
+def mcnemar(a: np.ndarray, b: np.ndarray, exact_below: int) -> dict[str, Any]:
+    """McNemar test on paired 0/1 outcomes (one seed of each model).
+
+    Args:
+        a: Reference correct (bool), per example.
+        b: Compared model correct (bool), same examples.
+        exact_below: Exact binomial test when fewer discordant pairs than this; otherwise
+            chi-square with continuity correction.
+
+    Returns:
+        ``n_a_only`` (a right, b wrong), ``n_b_only``, ``p``, ``method``.
+    """
+    from scipy.stats import binomtest, chi2
+
+    a, b = np.asarray(a, dtype=bool), np.asarray(b, dtype=bool)
+    n10, n01 = int((a & ~b).sum()), int((~a & b).sum())
+    n = n10 + n01
+    if n == 0:
+        p, method = 1.0, "no_discordant"
+    elif n < exact_below:
+        p, method = float(binomtest(n01, n, 0.5).pvalue), "exact"
+    else:
+        p, method = float(chi2.sf((abs(n01 - n10) - 1) ** 2 / n, df=1)), "chi2_cc"
+    return {"n_a_only": n10, "n_b_only": n01, "p": p, "method": method}
+
+
+def holm(pvalues: Sequence[float]) -> np.ndarray:
+    """Holm-Bonferroni adjusted p-values (family-wise error control, any dependence).
+
+    Args:
+        pvalues: Raw p-values.
+
+    Returns:
+        Adjusted p-values, same order; reject where ``adjusted < alpha``.
+    """
+    p = np.asarray(pvalues, dtype=float)
+    m = len(p)
+    order = np.argsort(p, kind="stable")
+    adj = np.minimum(1.0, np.maximum.accumulate((m - np.arange(m)) * p[order]))
+    out = np.empty(m)
+    out[order] = adj
+    return out
+
+
+def clean_correctness(results_root: Path, experiment: str, seeds: Sequence[int]) -> np.ndarray:
+    """Per-seed 0/1 correctness on the full test set, from training's predictions.
+
+    Args:
+        results_root: ``results``.
+        experiment: Experiment name.
+        seeds: Training seeds.
+
+    Returns:
+        ``[n_seeds, n_test]`` booleans, by ``test_idx``.
+    """
+    rows = []
+    for s in seeds:
+        df = pd.read_csv(results_root / experiment / str(s) / "predictions_test.csv")
+        df = df.sort_values("test_idx")
+        rows.append((df["pred"] == df["label"]).to_numpy())
+    return np.vstack(rows)
+
+
+def attack_correctness(
+    attack_root: Path, experiment: str, attack: str, seeds: Sequence[int]
+) -> np.ndarray:
+    """Per-seed survival under an attack: 1 iff the attack failed on the example.
+
+    Skipped examples (already wrong) and successful attacks count as 0, so the mean is the
+    accuracy under attack.
+
+    Args:
+        attack_root: ``results/attacks``.
+        experiment: Experiment name.
+        attack: Attack name.
+        seeds: Training seeds.
+
+    Returns:
+        ``[n_seeds, n_subset]`` booleans, by ``subset_idx``.
+    """
+    rows = []
+    for s in seeds:
+        df = pd.read_csv(attack_root / experiment / attack / str(s) / "examples.csv")
+        rows.append((df.sort_values("subset_idx")["result"] == FAILED).to_numpy())
+    return np.vstack(rows)
+
+
+def defense_report(
+    pairs: Sequence[tuple[str, str, Sequence[int]]],
+    attacks: Sequence[str],
+    load: Callable[[str, str, Sequence[int]], np.ndarray],
+    n_boot: int,
+    level: float,
+    alpha: float,
+    seed: int,
+    exact_below: int,
+) -> tuple[pd.DataFrame, list[str]]:
+    """Defended vs clean comparisons: paired bootstrap (primary) and per-seed McNemar.
+
+    Primary: per example, correctness averaged over the seeds of each model; paired bootstrap
+    of ``defended - clean``; Holm over every comparison in the table; ``significant`` iff the
+    adjusted p is below ``alpha``. Secondary (not a gate): McNemar of the same-seed models,
+    reported as ``mcnemar_consistent = k/n_seeds``, the seeds where McNemar has p < alpha
+    and its direction agrees with the bootstrap difference.
+
+    Args:
+        pairs: ``(defended experiment, clean experiment, seeds)``.
+        attacks: Attacks to compare (besides ``clean``).
+        load: ``(experiment, metric, seeds) -> [n_seeds, n] correctness``; metric is
+            ``clean`` or an attack. Raises ``FileNotFoundError`` for a missing run.
+        n_boot: Bootstrap resamples.
+        level: CI level.
+        alpha: Family-wise level.
+        seed: Bootstrap seed (each comparison restarts it: results do not depend on order).
+        exact_below: McNemar exact-test threshold.
+
+    Returns:
+        ``(one row per comparison, missing comparisons)``.
+    """
+    rows, missing = [], []
+    for defended, clean, seeds in pairs:
+        for metric in ["clean", *attacks]:
+            try:
+                ref, cmp = load(clean, metric, seeds), load(defended, metric, seeds)
+            except FileNotFoundError as e:
+                missing.append(f"{defended} vs {clean} / {metric}: {e.filename}")
+                continue
+            boot = paired_bootstrap(
+                ref.mean(axis=0), cmp.mean(axis=0), n_boot, level, np.random.default_rng(seed)
+            )
+            row: dict[str, Any] = {
+                "defended": defended,
+                "clean": clean,
+                "metric": metric,
+                "n_examples": ref.shape[1],
+                "n_seeds": len(seeds),
+                "clean_acc": boot["mean_a"],
+                "clean_lo": boot["lo_a"],
+                "clean_hi": boot["hi_a"],
+                "clean_seed_std": float(ref.mean(axis=1).std(ddof=1)) if len(seeds) > 1 else 0.0,
+                "defended_acc": boot["mean_b"],
+                "defended_lo": boot["lo_b"],
+                "defended_hi": boot["hi_b"],
+                "defended_seed_std": float(cmp.mean(axis=1).std(ddof=1)) if len(seeds) > 1 else 0.0,
+                "diff": boot["diff"],
+                "diff_lo": boot["diff_lo"],
+                "diff_hi": boot["diff_hi"],
+                "p_bootstrap": boot["p"],
+            }
+            k = 0
+            for s, r_s, c_s in zip(seeds, ref, cmp, strict=True):
+                mc = mcnemar(r_s, c_s, exact_below)
+                row[f"mcnemar_p_{s}"] = mc["p"]
+                same_dir = np.sign(mc["n_b_only"] - mc["n_a_only"]) == np.sign(boot["diff"])
+                k += bool(mc["p"] < alpha and same_dir and boot["diff"] != 0)
+            row["mcnemar_consistent"] = f"{k}/{len(seeds)}"
+            rows.append(row)
+    table = pd.DataFrame(rows)
+    if len(table):
+        table["p_holm"] = holm(table["p_bootstrap"])
+        table["significant"] = table["p_holm"] < alpha
+    return table, missing
+
+
+def write_defense_report(
+    defense_configs: Sequence[Path],
+    defense_config: Path,
+    results_root: Path,
+    attack_root: Path,
+    out_dir: Path,
+) -> pd.DataFrame:
+    """Build the defended-vs-clean table from finished runs (derived: rebuilt every call).
+
+    Args:
+        defense_configs: Defended experiment configs.
+        defense_config: ``configs/defenses.yaml`` (statistics settings).
+        results_root: ``results`` (training predictions).
+        attack_root: ``results/attacks``.
+        out_dir: Output folder (``comparisons.csv``, ``missing.txt``).
+
+    Returns:
+        The comparisons table.
+    """
+    from models.utils import load_config, load_defense_config
+
+    st = load_defense_config(defense_config).statistics
+    pairs = []
+    for p in defense_configs:
+        cfg = load_config(p)
+        if cfg.defense is not None:
+            pairs.append((cfg.experiment_name, cfg.defense.base_experiment, cfg.seeds))
+
+    def load(exp: str, metric: str, seeds: Sequence[int]) -> np.ndarray:
+        if metric == "clean":
+            return clean_correctness(results_root, exp, seeds)
+        return attack_correctness(attack_root, exp, metric, seeds)
+
+    table, missing = defense_report(
+        pairs,
+        st.attacks,
+        load,
+        st.n_bootstrap,
+        st.ci_level,
+        st.alpha,
+        st.seed,
+        st.mcnemar_exact_below,
+    )
+    out_dir.mkdir(parents=True, exist_ok=True)
+    table.to_csv(out_dir / "comparisons.csv", index=False)
+    (out_dir / "missing.txt").write_text("\n".join(missing) + "\n", encoding="utf-8")
+    print(f"{len(table)} comparisons, {len(missing)} missing -> {out_dir}")
+    return table
+
+
 ERROR_TYPES = (
     "synonym_swap",
     "typo",
@@ -667,10 +942,29 @@ def main(argv: list[str] | None = None) -> None:
         metavar="DIR",
         help="summarize a labelled sheet folder (labelling.csv + key.csv)",
     )
+    parser.add_argument(
+        "--defense-report",
+        default=None,
+        metavar="DIR",
+        help="defended vs clean significance table from every configs/*.yaml with `defense:`",
+    )
+    parser.add_argument("--defense-config", default="configs/defenses.yaml")
+    parser.add_argument("--results-root", default="results")
     args = parser.parse_args(argv)
     from models.utils import resolve_path
 
     root = resolve_path(args.attack_root)
+    if args.defense_report:
+        configs = sorted(resolve_path("configs").glob("*.yaml"))
+        defended = [p for p in configs if re.search(r"^defense:", p.read_text("utf-8"), re.M)]
+        write_defense_report(
+            defended,
+            resolve_path(args.defense_config),
+            resolve_path(args.results_root),
+            root,
+            resolve_path(args.defense_report),
+        )
+        return
     if args.error_analysis:
         write_error_analysis(resolve_path(args.error_analysis), resolve_path(args.attack_config))
         return

@@ -6,6 +6,7 @@ import json
 import shutil
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -112,3 +113,83 @@ def test_committed_error_analysis_is_current(tmp_path: Path) -> None:
         pd.testing.assert_frame_equal(
             pd.read_csv(out / f"{name}.csv"), pd.read_csv(src / "error_analysis" / f"{name}.csv")
         )
+
+
+# --------------------------------------------------------------------------- significance
+def test_paired_bootstrap_known_cases() -> None:
+    from src.evaluation import paired_bootstrap
+
+    rng = np.random.default_rng(0)
+    a = (rng.random(1000) < 0.8).astype(float)
+    same = paired_bootstrap(a, a, 2000, 0.95, np.random.default_rng(1))
+    assert same["diff"] == same["diff_lo"] == same["diff_hi"] == 0.0 and same["p"] == 1.0
+    assert same["lo_a"] < same["mean_a"] < same["hi_a"]
+
+    b = a.copy()
+    b[np.flatnonzero(a == 0)[:100]] = 1.0  # 100 of 1000 examples fixed: +0.10, never hurt
+    r = paired_bootstrap(a, b, 2000, 0.95, np.random.default_rng(1))
+    assert np.isclose(r["diff"], 0.1) and 0 < r["diff_lo"] < 0.1 < r["diff_hi"]
+    assert r["p"] == 2 / 2001  # no resample on the far side of 0
+    se = np.sqrt(0.1 * 0.9 / 1000)  # binomial SE of the discordant share
+    assert abs((r["diff_hi"] - r["diff_lo"]) - 2 * 1.96 * se) < 0.006
+    again = paired_bootstrap(a, b, 2000, 0.95, np.random.default_rng(1))
+    assert again == r  # seeded
+    with pytest.raises(ValueError, match="equal length"):
+        paired_bootstrap(a, b[:-1], 10, 0.95, np.random.default_rng(0))
+
+
+def test_mcnemar_exact_and_chi2() -> None:
+    from scipy.stats import chi2
+
+    from src.evaluation import mcnemar
+
+    a = np.array([1] * 50 + [0] * 10, bool)
+    b = np.array([1] * 50 + [1] * 10, bool)  # 10 discordant, all in favour of b
+    r = mcnemar(a, b, exact_below=25)
+    assert r["method"] == "exact" and r["n_b_only"] == 10 and r["n_a_only"] == 0
+    assert np.isclose(r["p"], 2 * 0.5**10)
+    a = np.array([1] * 10 + [0] * 30 + [1] * 5, bool)
+    b = np.array([0] * 10 + [1] * 30 + [1] * 5, bool)  # 10 vs 30 discordant
+    r = mcnemar(a, b, exact_below=25)
+    assert r["method"] == "chi2_cc" and np.isclose(r["p"], chi2.sf(19**2 / 40, 1))
+    assert mcnemar(a, a, 25) == {"n_a_only": 0, "n_b_only": 0, "p": 1.0, "method": "no_discordant"}
+
+
+def test_holm() -> None:
+    from src.evaluation import holm
+
+    assert np.allclose(holm([0.01, 0.04, 0.03, 0.005]), [0.03, 0.06, 0.06, 0.02])
+    assert np.allclose(holm([0.5, 0.9]), [1.0, 1.0])
+
+
+def test_defense_report_primary_and_secondary() -> None:
+    from src.evaluation import defense_report
+
+    rng = np.random.default_rng(0)
+    clean = rng.random((3, 400)) < 0.6
+    better = clean.copy()
+    better[:, :120] = True  # defended fixes the first 120 examples in every seed
+    data = {"m": clean, "m_def": better, "m_same": clean}
+
+    def load(exp: str, metric: str, seeds):  # type: ignore[no-untyped-def]
+        if metric == "pwws" and exp == "m_same":
+            raise FileNotFoundError(2, "missing", f"{exp}/{metric}")
+        return data[exp]
+
+    table, missing = defense_report(
+        [("m_def", "m", [42, 43, 44]), ("m_same", "m", [42, 43, 44])],
+        ["pwws"],
+        load,
+        2000,
+        0.95,
+        0.05,
+        0,
+        25,
+    )
+    assert missing == ["m_same vs m / pwws: m_same/pwws"]
+    assert len(table) == 3 and (table["p_holm"] >= table["p_bootstrap"]).all()
+    win = table[(table["defended"] == "m_def") & (table["metric"] == "clean")].iloc[0]
+    assert win["diff"] > 0 and win["significant"] and win["mcnemar_consistent"] == "3/3"
+    null = table[table["defended"] == "m_same"].iloc[0]
+    assert null["diff"] == 0 and not null["significant"] and null["mcnemar_consistent"] == "0/3"
+    assert null["p_holm"] == 1.0

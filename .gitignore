@@ -16,3 +16,7 @@ data/processed/*/*
 !data/processed/*/backtranslation_candidates.*
 checkpoints/
 logs/
+# Phase 4 defense training data: committed for the same reason (attack search and beam search are
+# not bit-reproducible; every defended model pins the hash of what it was trained on).
+!data/processed/*/defenses/
+data/processed/*/defenses/**/*.partial.jsonl
