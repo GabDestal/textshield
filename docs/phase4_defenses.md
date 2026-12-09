@@ -50,6 +50,17 @@ scratch** with the same seed as the clean model it is compared to.
   added to the training set (TextAttack's own adversarial training regenerates each epoch,
   which costs about 3× more). Static AT can overfit to the clean model's specific weaknesses;
   the adaptive re-attack in section 2 measures exactly that.
+- **Limitation: label noise from TextFooler.** The manual labels
+  (`results/labelling/sst2_seed42/error_analysis/`) show that about 40% of TextFooler's
+  successful attacks (14/34: 10 `no`, 4 `unsure`) change the label: the "adversarial" text
+  really says something else, e.g. a word swapped for an antonym-like neighbour. AT keeps the
+  *gold* label of the source phrase, so about 40% of the TextFooler half of the AT data (about
+  20% of all AT examples) is likely mislabelled. DeepWordBug's typos preserved the label in
+  33/33. So AT here mixes robustness training with label noise, which can cost clean accuracy
+  and blur the TextFooler result. This is reported as a limitation and not corrected (filtering
+  would need a label-preservation check on 3,349 examples per model and seed; similarity scores
+  do not separate the two, see `docs/backtranslation_attack.md`). The same labels give the
+  **valid ASR** column of the robustness table: ASR × the attack's label-preservation rate.
 - **Ratio ablation (CLAUDE.md):** r ∈ {2.5%, 5%, 10%}. The smaller sets are nested random subsets
   of the 10% set (one fixed permutation per recipe, prefixes taken), so the comparison is
   monotone: same pool, no extra generation.
