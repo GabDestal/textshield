@@ -1,0 +1,85 @@
+{
+  "model": "roberta_sst2",
+  "attack": "backtranslation",
+  "seed": 43,
+  "metrics": {
+    "n": 500,
+    "n_successful": 63,
+    "n_failed": 417,
+    "n_skipped": 20,
+    "clean_accuracy": 0.96,
+    "attack_success_rate": 0.13125,
+    "accuracy_under_attack": 0.834,
+    "avg_pct_words_perturbed": 28.398655271089492,
+    "avg_num_queries": 12.889583333333333,
+    "avg_similarity": 0.8799964795036922,
+    "median_similarity": 0.8923335075378418,
+    "n_failed_budget_exhausted": 0,
+    "n_no_candidate": 2,
+    "candidates_per_example_mean": 13.456,
+    "tau_curve": [
+      {
+        "tau": 0.7,
+        "attack_success_rate": 0.13125,
+        "accuracy_under_attack": 0.834
+      },
+      {
+        "tau": 0.75,
+        "attack_success_rate": 0.11666666666666667,
+        "accuracy_under_attack": 0.848
+      },
+      {
+        "tau": 0.8,
+        "attack_success_rate": 0.10833333333333334,
+        "accuracy_under_attack": 0.856
+      },
+      {
+        "tau": 0.85,
+        "attack_success_rate": 0.08541666666666667,
+        "accuracy_under_attack": 0.878
+      },
+      {
+        "tau": 0.9,
+        "attack_success_rate": 0.06458333333333334,
+        "accuracy_under_attack": 0.898
+      },
+      {
+        "tau": 0.95,
+        "attack_success_rate": 0.035416666666666666,
+        "accuracy_under_attack": 0.926
+      }
+    ],
+    "clean_check": {
+      "direct_accuracy": 0.96,
+      "n_disagreements": 0
+    }
+  },
+  "run": {
+    "model": "roberta_sst2",
+    "attack": "backtranslation",
+    "seed": 43,
+    "recipe": {
+      "name": "backtranslation",
+      "textattack_recipe": null
+    },
+    "query_budget": 2000,
+    "similarity_model": "sentence-transformers/all-mpnet-base-v2",
+    "checkpoint_sha256": "7e1edb2230013f5b399eb80368899076e1a097e063c58e39b63bd6b63339ed83",
+    "attack_subset_sha256": "ca6dc1fd50fc7bcaea6088660755118c504ce20c1a8fb0bbd43f34a0805aafb8",
+    "textattack_version": "0.3.11",
+    "candidates_sha256": "928748ac769b519f6b964f58156bcd74d3d295089cbe26c8d565bf856f0b603f",
+    "tau": 0.7
+  },
+  "timing": {
+    "attack_s": 12.948452472686768,
+    "mean_s_per_example": 0.025896904945373535
+  },
+  "hardware": {
+    "device": null,
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+    "gpu": "Tesla T4",
+    "cpu_threads": 2,
+    "ram_gb": 31.3,
+    "platform": "Linux-6.18.55+-x86_64-with-glibc2.39"
+  }
+}

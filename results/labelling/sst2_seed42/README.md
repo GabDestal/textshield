@@ -58,3 +58,18 @@ its answer.
    It is computed by `src.evaluation.select_tau`.
 2. **Error analysis** (Phase 5): error-type distribution per attack and per model, and the share
    of successful attacks that are label-changing.
+
+## Derived outputs: `error_analysis/`
+
+Rebuilt from the labels by `python -m src.evaluation --error-analysis results/labelling/sst2_seed42`.
+
+| File | Contents |
+|---|---|
+| `summary.json` | `labelling_sha256` (content hash of the `labelling.csv` used, ignoring line endings), selected τ vs τ in the config, overall label-preserved rate of the 100 attacks |
+| `error_type_counts.csv` | per attack (`backtranslation` = calibration candidates) × error type: `n_main` (main type) and `n_any` (mentioned at all) |
+| `preservation_by_model_attack.csv` | successful attacks per model × attack, with `all` margins: yes / no / unsure counts and the label-preserved rate |
+| `tau_calibration.csv` | per similarity bin: n, n preserved, rate, pass/fail under the pre-registered rule |
+| `labels_joined.csv` | every row with its key and normalized labels, for plots and examples |
+
+`tests/test_evaluation.py::test_committed_error_analysis_is_current` recomputes everything from
+the committed `labelling.csv` and fails if these files are stale.
