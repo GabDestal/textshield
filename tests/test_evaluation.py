@@ -11,7 +11,13 @@ import pandas as pd
 import pytest
 
 from models.utils import REPO_ROOT
-from src.evaluation import error_analysis, labels_sha256, parse_labels, write_error_analysis
+from src.evaluation import (
+    add_asr_columns,
+    error_analysis,
+    labels_sha256,
+    parse_labels,
+    write_error_analysis,
+)
 
 
 def _sheet_and_key() -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -193,3 +199,23 @@ def test_defense_report_primary_and_secondary() -> None:
     null = table[table["defended"] == "m_same"].iloc[0]
     assert null["diff"] == 0 and not null["significant"] and null["mcnemar_consistent"] == "0/3"
     assert null["p_holm"] == 1.0
+
+
+def test_add_asr_columns_joins_both_sides() -> None:
+    table = pd.DataFrame(
+        {"defended": ["m_at", "m_at"], "clean": ["m", "m"], "metric": ["clean", "textfooler"]}
+    )
+    rob = pd.DataFrame(
+        {
+            "model": ["m", "m_at", "other"],
+            "attack": ["textfooler"] * 3,
+            "attack_success_rate_mean": [0.9, 0.6, 0.1],
+            "valid_attack_success_rate_mean": [0.54, 0.36, 0.06],
+        }
+    )
+    out = add_asr_columns(table, rob)
+    assert len(out) == 2  # no row duplication from the join
+    tf = out[out.metric == "textfooler"].iloc[0]
+    assert (tf.clean_asr, tf.defended_asr) == (0.9, 0.6)
+    assert (tf.clean_valid_asr, tf.defended_valid_asr) == (0.54, 0.36)
+    assert out[out.metric == "clean"][["clean_asr", "defended_valid_asr"]].isna().all().all()

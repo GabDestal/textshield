@@ -1,0 +1,56 @@
+{
+  "run": {
+    "base_experiment": "distilbert_sst2",
+    "seed": 42,
+    "checkpoint_sha256": "6cebe466b19a7656d48b26a8f4e3675e13083ddc8d7f6e90a6bec5a5c04cd054",
+    "source_sha256": "7646daf80672ebd77ccfbf93891a07206831815fc5a2b8e2b02bd0b12ca6a4ca",
+    "source": {
+      "min_words": 8,
+      "seed": 42,
+      "size": 12000
+    },
+    "pool_ratio": 0.1,
+    "recipes": [
+      {
+        "name": "deepwordbug",
+        "textattack_recipe": "DeepWordBugGao2018"
+      },
+      {
+        "name": "textfooler",
+        "textattack_recipe": "TextFoolerJin2019"
+      }
+    ],
+    "targets": {
+      "deepwordbug": 3349,
+      "textfooler": 3349
+    },
+    "query_budget": 2000,
+    "textattack_version": "0.3.11"
+  },
+  "per_recipe": {
+    "deepwordbug": {
+      "attempted": 4701,
+      "successful": 3349,
+      "failed": 1166,
+      "skipped": 186,
+      "attack_success_rate": 0.741749723145072,
+      "target": 3349,
+      "shortfall": 0,
+      "mean_queries": 23.18995958306743,
+      "time_s": 465.36670422554016
+    },
+    "textfooler": {
+      "attempted": 3699,
+      "successful": 3349,
+      "failed": 210,
+      "skipped": 140,
+      "attack_success_rate": 0.9409946614217477,
+      "target": 3349,
+      "shortfall": 0,
+      "mean_queries": 74.98296836982968,
+      "time_s": 1230.302444934845
+    }
+  },
+  "n_adversarial": 6698,
+  "adversarial_sha256": "d6573f6781d4fa27c558c43a56ee0eea25c43fe3766b4c95fd77861f27f451a6"
+}

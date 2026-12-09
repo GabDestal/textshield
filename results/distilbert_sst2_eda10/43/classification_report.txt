@@ -1,0 +1,5 @@
+distilbert_sst2_eda10 seed=43
+accuracy=0.9231 macro_f1=0.9230 n=1821
+       class precision    recall        f1  support
+    negative    0.9531    0.8904    0.9206      912
+    positive    0.8968    0.9560    0.9255      909

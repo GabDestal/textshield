@@ -1,0 +1,32 @@
+{
+  "run": {
+    "source_sha256": "7646daf80672ebd77ccfbf93891a07206831815fc5a2b8e2b02bd0b12ca6a4ca",
+    "source": {
+      "min_words": 8,
+      "seed": 42,
+      "size": 12000
+    },
+    "backtranslation": {
+      "pivots": [
+        "fr",
+        "de"
+      ],
+      "num_beams": 6,
+      "batch_size": 64
+    }
+  },
+  "model_revisions": {
+    "Helsinki-NLP/opus-mt-en-fr": "dd7f6540a7a48a7f4db59e5c0b9c42c8eea67f18",
+    "Helsinki-NLP/opus-mt-fr-en": "c4aed37b318c763fd177aa449b44e3b783cc6c02",
+    "Helsinki-NLP/opus-mt-en-de": "6183067f769a302e3861815543b9f312c71b0ca4",
+    "Helsinki-NLP/opus-mt-de-en": "1a922f3b32a8e809e17a47d4b32142d8105924e5"
+  },
+  "n": 12000,
+  "n_unchanged": 480,
+  "pivot_counts": {
+    "fr": 6033,
+    "de": 5967
+  },
+  "time_s": 1047.113288640976,
+  "pool_sha256": "8bf67796590a264aab569fba7275535644cb7e9ba1526a68624c54f389a423df"
+}

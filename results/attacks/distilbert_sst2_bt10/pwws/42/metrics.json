@@ -1,0 +1,49 @@
+{
+  "model": "distilbert_sst2_bt10",
+  "attack": "pwws",
+  "seed": 42,
+  "metrics": {
+    "n": 500,
+    "n_successful": 406,
+    "n_failed": 57,
+    "n_skipped": 37,
+    "clean_accuracy": 0.926,
+    "attack_success_rate": 0.8768898488120951,
+    "accuracy_under_attack": 0.114,
+    "avg_pct_words_perturbed": 14.378590443086045,
+    "avg_num_queries": 127.92224622030237,
+    "avg_similarity": 0.8172769860681055,
+    "median_similarity": 0.8617709577083588,
+    "n_failed_budget_exhausted": 0,
+    "clean_check": {
+      "direct_accuracy": 0.926,
+      "n_disagreements": 0
+    }
+  },
+  "run": {
+    "model": "distilbert_sst2_bt10",
+    "attack": "pwws",
+    "seed": 42,
+    "recipe": {
+      "name": "pwws",
+      "textattack_recipe": "PWWSRen2019"
+    },
+    "query_budget": 2000,
+    "similarity_model": "sentence-transformers/all-mpnet-base-v2",
+    "checkpoint_sha256": "81875d1ee0c0497216377603e105343d093542740460bb69d66b70d2f70be2b8",
+    "attack_subset_sha256": "ca6dc1fd50fc7bcaea6088660755118c504ce20c1a8fb0bbd43f34a0805aafb8",
+    "textattack_version": "0.3.11"
+  },
+  "timing": {
+    "attack_s": 209.99846148490906,
+    "mean_s_per_example": 0.4199969229698181
+  },
+  "hardware": {
+    "device": null,
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+    "gpu": "Tesla T4",
+    "cpu_threads": 2,
+    "ram_gb": 31.3,
+    "platform": "Linux-6.18.55+-x86_64-with-glibc2.39"
+  }
+}

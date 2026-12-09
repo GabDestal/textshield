@@ -1,0 +1,15 @@
+{
+  "run": {
+    "adversarial_sha256": "9cd37b51fe3a17bb90f3e0ecf175ff701889224cb80d4b2b41ca51e55b60c5ae",
+    "eda": {
+      "pct_words_to_swap": 0.1,
+      "transformations_per_example": 1
+    },
+    "seed": 44,
+    "textattack_version": "0.3.11"
+  },
+  "n": 6698,
+  "n_unchanged": 44,
+  "time_s": 212.64008831977844,
+  "eda_sha256": "bf5a213d26b12e90bd4ffc963709756723bbc9ffcf5d0fc33125f7723a902d57"
+}

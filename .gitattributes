@@ -1,0 +1,3 @@
+# Generated defense data is pinned by file sha256 (manifest.json, metrics.json "sources"):
+# keep the bytes exact, no CRLF conversion on Windows checkouts.
+data/processed/*/defenses/** -text

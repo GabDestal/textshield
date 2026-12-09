@@ -1,0 +1,14 @@
+{
+  "model": "distilbert_sst2_at10",
+  "attack": "deepwordbug",
+  "seed": 42,
+  "recipe": {
+    "name": "deepwordbug",
+    "textattack_recipe": "DeepWordBugGao2018"
+  },
+  "query_budget": 2000,
+  "similarity_model": "sentence-transformers/all-mpnet-base-v2",
+  "checkpoint_sha256": "e2751f4a0f22f12510197537809c52b18100cef6e1d90914e854b84cd32d1cb2",
+  "attack_subset_sha256": "ca6dc1fd50fc7bcaea6088660755118c504ce20c1a8fb0bbd43f34a0805aafb8",
+  "textattack_version": "0.3.11"
+}
