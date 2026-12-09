@@ -164,7 +164,8 @@ class TrainingConfig:
         bucket_size_multiplier: Length bucketing: sort chunks of ``batch_size * k`` shuffled
             examples by length before batching (less padding). ``1`` disables.
         fp16: Mixed precision (only applied on CUDA).
-        adversarial_training: Mix adversarial examples into training (Phase 4).
+        adversarial_training: Unused and must be false: Phase 4 defenses are a ``defense:``
+            section. Kept so the stored configs of finished runs still match.
     """
 
     epochs: int
@@ -207,6 +208,24 @@ class AttackConfig:
 
 
 @dataclass(frozen=True)
+class DefenseConfig:
+    """Training-set defense of a defended experiment (Phase 4, ``docs/phase4_defenses.md``).
+
+    Attributes:
+        type: One of ``DEFENSE_TYPES``: ``adversarial`` (adversarial training), ``eda`` or
+            ``backtranslation`` (data augmentation).
+        ratio: Added examples as a fraction of the clean training set.
+        base_experiment: The clean experiment this one is compared to (same model and
+            hyperparameters). Its same-seed checkpoint generates the adversarial examples, and
+            the originals of those examples are the phrases EDA / back-translation augment.
+    """
+
+    type: str
+    ratio: float
+    base_experiment: str
+
+
+@dataclass(frozen=True)
 class ExperimentConfig:
     """Top-level experiment config, mirroring ``configs/*.yaml``.
 
@@ -218,6 +237,7 @@ class ExperimentConfig:
         attack: Attack settings.
         training: Neural training settings (required for ``bilstm`` and ``hf``).
         tuning: Optional validation grid.
+        defense: Optional training-set defense (Phase 4); absent for clean models.
     """
 
     experiment_name: str
@@ -227,6 +247,7 @@ class ExperimentConfig:
     attack: AttackConfig
     training: TrainingConfig | None = None
     tuning: TuningConfig | None = None
+    defense: DefenseConfig | None = None
 
 
 @dataclass(frozen=True)
@@ -347,6 +368,112 @@ class AttackSuiteConfig:
             if r.name == name:
                 return r
         raise KeyError(f"Unknown attack {name!r}; known: {[r.name for r in self.recipes]}")
+
+
+@dataclass(frozen=True)
+class SourcePoolConfig:
+    """Train phrases every defense draws from (one pool for every model and defense).
+
+    Attributes:
+        min_words: Minimum words of an eligible train phrase.
+        seed: Seed of the one shuffle of the eligible phrases.
+        size: Prefix of the shuffled phrases used: attacked for adversarial training, and
+            back-translated once for augmentation.
+    """
+
+    min_words: int
+    seed: int
+    size: int
+
+
+@dataclass(frozen=True)
+class AdversarialGenConfig:
+    """Generation of adversarial training examples against the clean model.
+
+    Attributes:
+        recipes: Attack recipes (``configs/attacks.yaml`` names), equal shares; each attacks
+            its own interleaved stream of the source pool.
+        time_limit_s: Wall-clock cap per (seed, recipe) invocation; generation resumes.
+    """
+
+    recipes: list[str]
+    time_limit_s: float
+
+
+@dataclass(frozen=True)
+class EdaConfig:
+    """EDA augmentation (``textattack.augmentation.EasyDataAugmenter``).
+
+    Attributes:
+        pct_words_to_swap: Fraction of words each EDA operation changes.
+        transformations_per_example: Augmented copies per phrase (the first is kept).
+    """
+
+    pct_words_to_swap: float
+    transformations_per_example: int
+
+
+@dataclass(frozen=True)
+class BtAugmentConfig:
+    """Back-translation augmentation (models from ``configs/attacks.yaml``).
+
+    Attributes:
+        pivots: Pivot languages; one is drawn per phrase.
+        num_beams: Beam size per hop (top-1 hypothesis kept).
+        batch_size: Sentences per translation call.
+    """
+
+    pivots: list[str]
+    num_beams: int
+    batch_size: int
+
+
+@dataclass(frozen=True)
+class StatisticsConfig:
+    """Significance testing of defended vs clean models.
+
+    Attributes:
+        n_bootstrap: Paired bootstrap resamples (primary test).
+        ci_level: Confidence level of the intervals.
+        alpha: Family-wise error rate (Holm over every comparison of the report).
+        seed: Bootstrap RNG seed.
+        mcnemar_exact_below: Exact binomial McNemar below this many discordant pairs.
+        attacks: Attacks whose under-attack accuracy is compared.
+    """
+
+    n_bootstrap: int
+    ci_level: float
+    alpha: float
+    seed: int
+    mcnemar_exact_below: int
+    attacks: list[str]
+
+
+@dataclass(frozen=True)
+class DefenseSuiteConfig:
+    """Settings shared by every defense (``configs/defenses.yaml``).
+
+    Attributes:
+        source: Source phrase pool.
+        pool_ratio: Largest added-examples ratio; generated once, smaller ratios are nested
+            subsets of it.
+        subset_seed: Seed of the nested subsets.
+        adversarial: Adversarial example generation.
+        eda: EDA settings.
+        backtranslation: Back-translation augmentation settings.
+        statistics: Significance testing.
+    """
+
+    source: SourcePoolConfig
+    pool_ratio: float
+    subset_seed: int
+    adversarial: AdversarialGenConfig
+    eda: EdaConfig
+    backtranslation: BtAugmentConfig
+    statistics: StatisticsConfig
+
+
+DEFENSE_TYPES: tuple[str, ...] = ("adversarial", "eda", "backtranslation")
 
 
 # --------------------------------------------------------------------------- config loading
@@ -494,6 +621,16 @@ def validate_config(cfg: ExperimentConfig) -> ExperimentConfig:
         raise ValueError("seeds must not be empty")
     if cfg.tuning is not None:
         _get_dotted(cfg, cfg.tuning.param)  # raises if the path does not exist
+    d = cfg.defense
+    if d is not None:
+        if d.type not in DEFENSE_TYPES:
+            raise ValueError(f"defense.type must be one of {DEFENSE_TYPES}, got {d.type!r}")
+        if not 0 < d.ratio <= 1:
+            raise ValueError("defense.ratio must be in (0, 1]")
+        if d.base_experiment == cfg.experiment_name:
+            raise ValueError("defense.base_experiment must name the clean experiment")
+    if cfg.training is not None and cfg.training.adversarial_training:
+        raise ValueError("training.adversarial_training is unused: set a `defense:` section")
     return cfg
 
 
@@ -564,6 +701,38 @@ def load_attack_config(path: str | Path) -> AttackSuiteConfig:
             raise ValueError("backtranslation.calibration_bins must be >= 2 increasing edges")
         if not 0 < bt.min_label_preservation <= 1 or bt.calibration_per_bin <= 0:
             raise ValueError("min_label_preservation in (0, 1], calibration_per_bin > 0")
+    return cfg
+
+
+def load_defense_config(path: str | Path) -> DefenseSuiteConfig:
+    """Load and validate ``configs/defenses.yaml``.
+
+    Args:
+        path: Path to the YAML file.
+
+    Returns:
+        The parsed config.
+
+    Raises:
+        ValueError: On out-of-range values.
+    """
+    cfg = _from_dict(DefenseSuiteConfig, load_raw_config(path))
+    s, st = cfg.source, cfg.statistics
+    if s.min_words < 1 or s.size < 1:
+        raise ValueError("source.min_words and source.size must be positive")
+    if not 0 < cfg.pool_ratio <= 1:
+        raise ValueError("pool_ratio must be in (0, 1]")
+    if not cfg.adversarial.recipes or cfg.adversarial.time_limit_s <= 0:
+        raise ValueError("adversarial: recipes must be non-empty, time_limit_s positive")
+    if not 0 < cfg.eda.pct_words_to_swap <= 1 or cfg.eda.transformations_per_example < 1:
+        raise ValueError("eda: pct_words_to_swap in (0, 1], transformations_per_example >= 1")
+    bt = cfg.backtranslation
+    if not bt.pivots or bt.num_beams < 1 or bt.batch_size < 1:
+        raise ValueError("backtranslation: pivots, num_beams >= 1, batch_size >= 1")
+    if st.n_bootstrap < 1 or not 0 < st.ci_level < 1 or not 0 < st.alpha < 1:
+        raise ValueError("statistics: n_bootstrap >= 1, ci_level and alpha in (0, 1)")
+    if not st.attacks:
+        raise ValueError("statistics.attacks must be non-empty")
     return cfg
 
 

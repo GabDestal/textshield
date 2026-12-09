@@ -1,0 +1,42 @@
+# Phase 4 defenses: settings shared by every defended model (docs/phase4_defenses.md).
+# A defended experiment config (e.g. distilbert_sst2_at10.yaml) inherits its clean config and
+# adds `defense: {type, ratio, base_experiment}`; everything below is common to all of them.
+
+# Source phrases S: shuffled once, the same for every model, seed and defense.
+source:
+  min_words: 8           # shorter phrases (e.g. "good") leave an attack nothing to change; 31,105 of 66,977
+  seed: 42
+  # Prefix of shuffled S that is used. Adversarial generation splits it into one interleaved
+  # stream per recipe (6,000 each) and walks each stream until its share is reached
+  # (3,349 = 5% of train). Needs >= 56% of a stream to be correct-and-fooled; the lowest Phase 3
+  # rate is BiLSTM x DeepWordBug, 75% ASR x ~0.9 train accuracy = ~68%. The back-translation
+  # pool translates the same prefix once, so every defense draws from the same phrases.
+  size: 12000
+
+# Largest ratio of added examples (|added| / |train|): generated once per (model, seed);
+# smaller ratios (5%, 2.5%) are nested subsets of it, drawn with subset_seed.
+pool_ratio: 0.10
+subset_seed: 42
+
+adversarial:
+  recipes: [deepwordbug, textfooler]   # char + word level, equal shares; PWWS stays held out
+  time_limit_s: 10800                  # per (seed, recipe) invocation; generation resumes
+
+eda:
+  pct_words_to_swap: 0.1               # textattack EasyDataAugmenter default
+  transformations_per_example: 1
+
+backtranslation:
+  # Same MarianMT models as the back-translation attack (configs/attacks.yaml), so that attack
+  # is not held out for this defense (stated in the report).
+  pivots: [fr, de]                     # one drawn per phrase (seed: source.seed)
+  num_beams: 6                         # as the attack; only the top-1 hypothesis per hop is kept
+  batch_size: 64
+
+statistics:
+  n_bootstrap: 10000
+  ci_level: 0.95
+  alpha: 0.05                          # family-wise, Holm over every comparison in the report
+  seed: 42
+  mcnemar_exact_below: 25              # discordant pairs; chi-square with continuity correction above
+  attacks: [deepwordbug, textfooler, pwws, backtranslation]

@@ -1,0 +1,12 @@
+# Phase 4 defense (docs/phase4_defenses.md): bilstm_sst2 retrained from scratch with the same
+# hyperparameters, plus 0.05 x |train| added examples (adversarial). Shared settings: configs/defenses.yaml.
+inherit: bilstm_sst2.yaml
+experiment_name: bilstm_sst2_at5
+
+defense:
+  type: adversarial
+  ratio: 0.05
+  base_experiment: bilstm_sst2
+
+attack:
+  recipes: [deepwordbug, textfooler, pwws, backtranslation]   # adaptive re-attack, all 4

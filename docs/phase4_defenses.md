@@ -1,7 +1,12 @@
-# Phase 4: defenses (design, not run yet)
+# Phase 4: defenses (implemented, not run yet)
 
 Scope: SST-2, DistilBERT and BiLSTM, 3 seeds (42, 43, 44). AG News waits until this phase is
 done on SST-2.
+
+Code: `src/defenses.py` (generation, `apply_defense`), `src/training.py` (a config with a
+`defense:` section), `src/evaluation.py` (statistics), `configs/defenses.yaml` (shared settings),
+`configs/{distilbert,bilstm}_sst2_{at10,at5,at2p5,eda10,bt10}.yaml` (defended experiments),
+`notebooks/kaggle_defenses.ipynb` (Kaggle runs).
 
 ## 1. Defenses
 
@@ -12,20 +17,28 @@ scratch** with the same seed as the clean model it is compared to.
 
 ### 1.1 Source examples (shared by every defense)
 
-- **Source pool S:** train phrases with at least 8 words (31,105 of 66,977). Shorter phrases (e.g.
-  `"good"`) leave an attack nothing to change. S is sampled once (seed 42) and is the same for
-  every defense and model.
+- **Source pool S:** train phrases with at least 8 words (31,105 of 66,977), shuffled once
+  (seed 42), first 12,000 kept. Shorter phrases (e.g. `"good"`) leave an attack nothing to
+  change. S is the same for every defense, model and seed.
 - **Budget:** r × |train| added examples, with **r = 10%** (6,698) as the main setting.
 - **Same originals across defenses:** for a given (model, seed), EDA and back-translation augment
   exactly the source phrases that produced that seed's adversarial examples. The three defenses
   therefore differ only in *how* the added text was made, not in which sentences or how many.
+- **Gold labels** everywhere, and an added text equal to a validation or test text is dropped
+  (leakage guard; the count is logged).
 
 ### 1.2 Adversarial training (AT)
 
-- **Generation:** attack the source phrases against the **clean model of the same seed** and keep
-  the successful adversarial examples, with their **gold** label.
+- **Generation:** attack S against the **clean model of the same seed** and keep the successful
+  adversarial examples, with their **gold** label.
   - Half the budget comes from DeepWordBug (character level), half from TextFooler (word level).
-  - Query budget 2,000, as in Phase 3.
+  - Each recipe walks its own interleaved half of S (positions 0, 2, 4, … and 1, 3, 5, …) in
+    order until it has its 3,349 successes, so a phrase yields at most one example. 6,000
+    phrases per recipe leave margin: the lowest Phase 3 success rate (BiLSTM × DeepWordBug,
+    75% ASR × ~90% correct) needs about 5,000. A shortfall is recorded in the manifest, never
+    padded.
+  - Query budget 2,000, as in Phase 3. Per-phrase seeds make a resumed generation identical to
+    an uninterrupted one.
 - **Held-out attacks:**
   - PWWS: word level, but it draws on a different synonym source (WordNet instead of
     counter-fitted embeddings).
@@ -38,19 +51,21 @@ scratch** with the same seed as the clean model it is compared to.
   which costs about 3× more). Static AT can overfit to the clean model's specific weaknesses;
   the adaptive re-attack in section 2 measures exactly that.
 - **Ratio ablation (CLAUDE.md):** r ∈ {2.5%, 5%, 10%}. The smaller sets are nested random subsets
-  of the 10% set, so the comparison is monotone: same pool, no extra generation.
+  of the 10% set (one fixed permutation per recipe, prefixes taken), so the comparison is
+  monotone: same pool, no extra generation.
 
 ### 1.3 Data augmentation (attack-agnostic)
 
 - **EDA:** `textattack.augmentation.EasyDataAugmenter` (synonym replacement, random insertion,
-  swap, deletion), one augmented copy per source phrase, gold label.
+  swap, deletion, 10% of words), one augmented copy per source phrase, gold label, seeded per
+  phrase.
   - Caveat: EDA's synonyms come from WordNet, as PWWS's do, so PWWS is not fully held out for EDA.
 - **Back-translation:** MarianMT en→fr→en or en→de→en (pivot drawn per phrase, seed 42), top-1
-  beam per hop, gold label. This is generated once for S and is model-independent.
+  beam per hop, gold label. It is generated once for S and is model-independent.
   - Caveat: it uses the same translation models as the back-translation attack, so that attack
     is not held out for this defense. The report states this.
 
-### 1.4 Configs
+### 1.4 Configs and data
 
 | Experiment | Defense | Added examples |
 |---|---|---|
@@ -61,11 +76,18 @@ scratch** with the same seed as the clean model it is compared to.
 
 Here `m` ∈ {distilbert, bilstm}: 5 defended configs × 2 models × 3 seeds = **30 trained models**.
 
-- Each config inherits from the clean config and adds a `defense:` section: `type`, `ratio`,
-  `recipes`, `source_min_words`, and the pool path.
-- Generated training examples go to `data/processed/sst2/defenses/<model>/<seed>/` with a
-  manifest (source hashes, recipe, checkpoint hash of the clean model).
-- Their hashes are logged in the defended model's `metrics.json`.
+- Each config inherits from the clean config and adds `defense: {type, ratio, base_experiment}`.
+  Shared settings (source pool, recipes, EDA, back-translation, statistics) are in
+  `configs/defenses.yaml`.
+- Generated examples go to `data/processed/sst2/defenses/` and are **committed**, like the
+  back-translation attack's pool (attack search and beam search are not bit-reproducible):
+  - `backtranslation_pool.parquet` (+ `.json` manifest), once;
+  - `adversarial/<clean experiment>/<seed>/`: `adversarial.csv`, `attempts.csv` (every attacked
+    phrase), `run.json` (checkpoint hash, source hash, budget, targets), `manifest.json`
+    (per-recipe ASR, shortfall, file hash);
+  - `eda/<clean experiment>/<seed>/`: `eda.csv`, `manifest.json`.
+- The defended model's `metrics.json` logs under `defense` what was added: counts, the hashes of
+  the files read, of the additions, and of the clean train split.
 - Optional stretch, DistilBERT only: AT-10 with DWB only vs TF only, i.e. the granularity of the
   training attack (+2 configs, about +1.2 GPU h).
 
@@ -74,15 +96,18 @@ Here `m` ∈ {distilbert, bilstm}: 5 defended configs × 2 models × 3 seeds = *
 - **Re-attack from scratch:** every defended checkpoint is attacked again with DeepWordBug,
   TextFooler, PWWS and back-translation. That's 30 models × 4 attacks = **120 runs**.
   - Same 500-example subset, query budget 2,000 and similarity model as Phase 3.
-  - Back-translation uses the calibrated τ.
+  - Back-translation uses the calibrated τ = 0.70.
   - No adversarial example from the clean model is reused: the attack searches against the
     defended model.
+- **Back-translation is a weak, non-adaptive attack.** It only picks among a fixed pool of
+  about 13 pre-computed paraphrases per sentence, and that pool never depends on the model
+  (about 13 queries instead of up to 2,000). So its ASR is not directly comparable to the
+  TextAttack attacks': it is a lower bound for sentence-level paraphrase attacks, and a defense
+  that lowers it shows robustness to these particular paraphrases, not to a paraphrase search.
 - **Already enforced by the code:** `run.json` pins the checkpoint hash, so a defended model can
   only produce its own new runs, and `check_comparable` refuses to put runs with a different
   budget or subset in one table.
 - **Clean accuracy** is on the full test set (1,821), from training's `predictions_test.csv`.
-- **Prerequisite:** τ must be fixed (labelling + the pre-registered rule) before any
-  back-translation attack on a defended model, so that all of them share one τ.
 
 ## 3. Statistics
 
@@ -96,25 +121,33 @@ Each model is attacked adaptively, so the adversarial texts differ between model
 is on the **original example**: did each model survive an attack on it? That's the question
 robustness asks.
 
-- **Bootstrap 95% CIs:**
-  - Resample examples with replacement: 10,000 resamples, percentile intervals, numpy RNG
-    seeded from the config.
-  - The statistic is the seed-averaged accuracy (the mean of the 3 seeds' 0/1 per example), so
-    the CI reflects which examples were drawn; the ± std over seeds is reported next to it.
-  - Both per-model accuracies and **paired differences** (defended − clean, resampling the same
-    indices for both) get intervals. The difference CI is the one the conclusions use.
-  - A hierarchical bootstrap over seeds is not meaningful with 3 seeds.
-- **McNemar tests:**
-  - Paired defended vs clean with the **same seed**, on clean accuracy (1,821) and on accuracy
-    under each attack (500).
-  - Exact binomial version when fewer than 25 examples change outcome (statsmodels is not
-    installed; `scipy.stats.binomtest` does it), χ² with continuity correction otherwise.
-  - All 3 seeds are reported, so seeds aren't pooled into one pseudo-replicated test.
-  - A difference is called significant only if it holds for all 3 seeds after Holm–Bonferroni
-    correction over the comparisons in one table: 5 defenses × 2 models × 5 metrics (clean + 4
-    attacks) = 50 per seed.
-- **Code:** `src/evaluation.py` gets `bootstrap_ci`, `paired_bootstrap_diff`, `mcnemar` and
-  `holm`, unit-tested on cases with known answers.
+**Primary test: paired bootstrap, Holm-corrected.**
+
+- The statistic is the **seed-averaged correctness** per example (the mean of the 3 seeds'
+  0/1), for the defended and the clean model.
+- **10,000 resamples** of the examples with replacement, the *same* indices for both models;
+  the quantity is **defended − clean**. Percentile 95% intervals for each accuracy and for the
+  difference (numpy RNG, seed from `configs/defenses.yaml`).
+- Two-sided p-value by inverting the percentile interval:
+  `p = 2 (1 + #{resampled differences on the far side of 0}) / (1 + 10,000)`, capped at 1.
+- **Holm–Bonferroni across all comparisons** of the report: 5 defenses × 2 models × 5 metrics
+  (clean + 4 attacks) = 50. A difference is **significant** iff its Holm-adjusted p < 0.05.
+  The intervals are reported unadjusted.
+- The ± std over the 3 seeds is reported next to each accuracy. A hierarchical bootstrap over
+  seeds is not meaningful with 3 seeds.
+
+**Secondary: per-seed McNemar, not a gate.**
+
+- Defended vs clean with the **same seed**, on the same outcomes. Exact binomial version when
+  fewer than 25 examples change outcome (`scipy.stats.binomtest`), χ² with continuity
+  correction otherwise.
+- Reported as **"consistent in k/3 seeds"**: the seeds where McNemar gives p < 0.05 *and* points
+  the same way as the bootstrap difference. It shows whether an effect holds per training run;
+  it does not decide significance.
+
+**Code:** `paired_bootstrap`, `mcnemar`, `holm`, `defense_report` in `src/evaluation.py`, unit-tested
+on cases with known answers. `python -m src.evaluation --defense-report results/defenses/sst2`
+builds `comparisons.csv` from whatever runs are finished (and lists the missing ones).
 
 ## 4. Run plan and cost
 
@@ -130,29 +163,30 @@ robustness asks.
 | AT generation, DistilBERT (T4) | ≈ 0.10 s per DWB success, 0.32 s per TF success → 3,349 each ≈ 24 min per seed | from the per-example times of the subset runs |
 | AT generation, BiLSTM (laptop CPU) | ≈ 0.16 s and 0.48 s per success ≈ 36 min per seed | same |
 
-**Plan (seed-major within each stage, everything resumable):**
+**Plan (10% runs first, seed-major within each stage, everything resumable):**
 
-| # | Stage | Where | Estimate |
+| Version | Stage | Where | Estimate |
 |---|---|---|---|
-| 0 | τ calibration from your labels; transformer back-translation results | local | none (you label) |
-| 1 | Implement `src/defenses.py`, the `defense:` config section, stats functions, tests | local | none |
-| 2a | AT generation, DistilBERT, 3 seeds | Kaggle T4 | 1.2 h |
-| 2b | Back-translation augmentation for S (once) | Kaggle T4 | 0.2 h |
-| 2c | AT generation, BiLSTM, 3 seeds; EDA (seconds) | laptop | 1.8 h |
-| 3a | Train DistilBERT, 5 configs × 3 seeds | Kaggle T4 | 1.5 h |
-| 3b | Train BiLSTM, 5 configs × 3 seeds | Kaggle T4 | 1.0 h (estimate; measured in the first version) |
-| 4a | Attack DistilBERT, 15 models × 4 attacks | Kaggle T4 | 2.6 h |
-| 4b | Attack BiLSTM, 15 models × 4 attacks | laptop, one process | 2.9 h |
-| 5 | Bootstrap, McNemar, tables | local | minutes |
-| | Notebook overhead (install, data, gate ≈ 15 min × 4 versions) | Kaggle | 1.0 h |
+| — | τ calibration, implementation and tests | local | done |
+| **Kaggle v1** | back-translation pool for S (once) | T4 | 0.25 h |
+| | AT generation, DistilBERT, 3 seeds; EDA (seconds) | T4 | 1.2 h |
+| | train DistilBERT AT-10, EDA-10, BT-10 × 3 seeds | T4 | 0.9 h |
+| | attack those 9 models × 4 attacks | T4 | 1.6 h |
+| | install, data check, gate | T4 | 0.25 h |
+| laptop | AT generation BiLSTM, 3 seeds; EDA | CPU | 1.8 h |
+| **Kaggle v2** | train DistilBERT AT-5, AT-2.5 + BiLSTM all 5 configs × 3 seeds | T4 | 0.6 + 1.0 h |
+| | attack DistilBERT AT-5, AT-2.5 (6 models × 4) | T4 | 1.0 h |
+| | install, data check, gate | T4 | 0.25 h |
+| laptop | attack BiLSTM, 15 models × 4 attacks, one process | CPU | 2.9 h |
+| local | bootstrap, McNemar, tables | CPU | minutes |
 
-**Total: about 7.5 Kaggle GPU hours**, split over 4 notebook versions (each under the 12 h
-session limit; the weekly quota is 30 h), plus about 4.7 laptop hours, run one process at a time
-per the memory pitfall.
+**Total: about 7.1 Kaggle GPU hours** in 2 notebook versions (each under the 12 h session
+limit; the weekly quota is 30 h), plus about 4.7 laptop hours, run one process at a time per the
+memory pitfall. v1 is the main DistilBERT comparison (clean, AT-10, EDA-10, BT-10) on its own,
+so it can be analysed while the rest runs.
 
-- **Ratio ablation share:** AT-2.5 and AT-5 together are 40% of training and attack time. If
-  time gets short, they go last in the seed-major order, so the main comparison (clean, AT-10,
-  EDA-10, BT-10) finishes first.
-- **All-Kaggle alternative:** moving the two BiLSTM CPU stages (2c and 4b) to Kaggle adds about
-  4.7 h, more on Kaggle's slower 2-thread CPU. They are CPU-bound, so the GPU doesn't help. That
-  makes about 12–13 h in total, which is why they stay on the laptop.
+- **Ratio ablation share:** AT-2.5 and AT-5 together are 40% of training and attack time, so they
+  come after the 10% runs.
+- **All-Kaggle alternative:** moving the two BiLSTM CPU stages to Kaggle adds about 4.7 h, more
+  on Kaggle's slower 2-thread CPU. They are CPU-bound, so the GPU doesn't help. That makes about
+  12 h in total, which is why they stay on the laptop.
