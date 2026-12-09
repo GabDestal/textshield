@@ -1,0 +1,28 @@
+{
+  "base_experiment": "bilstm_sst2",
+  "seed": 42,
+  "checkpoint_sha256": "9a515570d38110b385dd957e8fc4615c1688844c8b1ab18386a08b127753c164",
+  "source_sha256": "7646daf80672ebd77ccfbf93891a07206831815fc5a2b8e2b02bd0b12ca6a4ca",
+  "source": {
+    "min_words": 8,
+    "seed": 42,
+    "size": 12000
+  },
+  "pool_ratio": 0.1,
+  "recipes": [
+    {
+      "name": "deepwordbug",
+      "textattack_recipe": "DeepWordBugGao2018"
+    },
+    {
+      "name": "textfooler",
+      "textattack_recipe": "TextFoolerJin2019"
+    }
+  ],
+  "targets": {
+    "deepwordbug": 3349,
+    "textfooler": 3349
+  },
+  "query_budget": 2000,
+  "textattack_version": "0.3.11"
+}

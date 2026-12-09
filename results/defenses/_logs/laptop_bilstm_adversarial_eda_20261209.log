@@ -1,0 +1,100 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1796812650.270650    1884 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1796812653.561576    1884 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+[C:\Users\gdest\textshield\data\processed\sst2\defenses\adversarial\bilstm_sst2\42] deepwordbug: target 3349
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+  deepwordbug: 351/3349 after 500 new
+  deepwordbug: 682/3349 after 1000 new
+  deepwordbug: 1017/3349 after 1500 new
+  deepwordbug: 1365/3349 after 2000 new
+  deepwordbug: 1694/3349 after 2500 new
+  deepwordbug: 2037/3349 after 3000 new
+  deepwordbug: 2356/3349 after 3500 new
+  deepwordbug: 2670/3349 after 4000 new
+  deepwordbug: 2999/3349 after 4500 new
+  deepwordbug: 3339/3349 after 5000 new
+[C:\Users\gdest\textshield\data\processed\sst2\defenses\adversarial\bilstm_sst2\42] textfooler: target 3349
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+WARNING:tensorflow:From C:\Users\gdest\textshield\.venv\lib\site-packages\tf_keras\src\losses.py:2976: The name tf.losses.sparse_softmax_cross_entropy is deprecated. Please use tf.compat.v1.losses.sparse_softmax_cross_entropy instead.
+
+WARNING:tensorflow:From C:\Users\gdest\textshield\.venv\lib\site-packages\tensorflow_hub\resolver.py:120: The name tf.gfile.MakeDirs is deprecated. Please use tf.io.gfile.makedirs instead.
+
+WARNING:tensorflow:From C:\Users\gdest\textshield\.venv\lib\site-packages\tensorflow_hub\resolver.py:120: The name tf.gfile.MakeDirs is deprecated. Please use tf.io.gfile.makedirs instead.
+
+WARNING:tensorflow:From C:\Users\gdest\textshield\.venv\lib\site-packages\tensorflow_hub\module_v2.py:126: The name tf.saved_model.load_v2 is deprecated. Please use tf.compat.v2.saved_model.load instead.
+
+WARNING:tensorflow:From C:\Users\gdest\textshield\.venv\lib\site-packages\tensorflow_hub\module_v2.py:126: The name tf.saved_model.load_v2 is deprecated. Please use tf.compat.v2.saved_model.load instead.
+
+I0000 00:00:1796812790.542065    1884 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: SSE3 SSE4.1 SSE4.2 AVX AVX2 AVX_VNNI FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+E0000 00:00:1796812798.905078    1884 util.cc:131] oneDNN supports DT_INT64 only on platforms with AVX-512. Falling back to the default Eigen-based implementation if present.
+  textfooler: 478/3349 after 500 new
+  textfooler: 941/3349 after 1000 new
+  textfooler: 1405/3349 after 1500 new
+  textfooler: 1885/3349 after 2000 new
+  textfooler: 2354/3349 after 2500 new
+  textfooler: 2819/3349 after 3000 new
+  textfooler: 3286/3349 after 3500 new
+[C:\Users\gdest\textshield\data\processed\sst2\defenses\adversarial\bilstm_sst2\42] 6698 adversarial examples
+[C:\Users\gdest\textshield\data\processed\sst2\defenses\adversarial\bilstm_sst2\43] deepwordbug: target 3349
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+  deepwordbug: 366/3349 after 500 new
+  deepwordbug: 746/3349 after 1000 new
+  deepwordbug: 1106/3349 after 1500 new
+  deepwordbug: 1470/3349 after 2000 new
+  deepwordbug: 1835/3349 after 2500 new
+  deepwordbug: 2184/3349 after 3000 new
+  deepwordbug: 2529/3349 after 3500 new
+  deepwordbug: 2864/3349 after 4000 new
+  deepwordbug: 3215/3349 after 4500 new
+[C:\Users\gdest\textshield\data\processed\sst2\defenses\adversarial\bilstm_sst2\43] textfooler: target 3349
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+  textfooler: 481/3349 after 500 new
+  textfooler: 952/3349 after 1000 new
+  textfooler: 1421/3349 after 1500 new
+  textfooler: 1904/3349 after 2000 new
+  textfooler: 2375/3349 after 2500 new
+  textfooler: 2850/3349 after 3000 new
+  textfooler: 3325/3349 after 3500 new
+[C:\Users\gdest\textshield\data\processed\sst2\defenses\adversarial\bilstm_sst2\43] 6698 adversarial examples
+[C:\Users\gdest\textshield\data\processed\sst2\defenses\adversarial\bilstm_sst2\44] deepwordbug: target 3349
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+  deepwordbug: 341/3349 after 500 new
+  deepwordbug: 696/3349 after 1000 new
+  deepwordbug: 1020/3349 after 1500 new
+  deepwordbug: 1362/3349 after 2000 new
+  deepwordbug: 1694/3349 after 2500 new
+  deepwordbug: 2025/3349 after 3000 new
+  deepwordbug: 2340/3349 after 3500 new
+  deepwordbug: 2652/3349 after 4000 new
+  deepwordbug: 2990/3349 after 4500 new
+  deepwordbug: 3330/3349 after 5000 new
+[C:\Users\gdest\textshield\data\processed\sst2\defenses\adversarial\bilstm_sst2\44] textfooler: target 3349
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+  textfooler: 474/3349 after 500 new
+  textfooler: 934/3349 after 1000 new
+  textfooler: 1401/3349 after 1500 new
+  textfooler: 1884/3349 after 2000 new
+  textfooler: 2361/3349 after 2500 new
+  textfooler: 2835/3349 after 3000 new
+  textfooler: 3304/3349 after 3500 new
+[C:\Users\gdest\textshield\data\processed\sst2\defenses\adversarial\bilstm_sst2\44] 6698 adversarial examples
+adversarial exit=0
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1796814392.824138   50856 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1796814396.539441   50856 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+[nltk_data] Downloading package omw-1.4 to
+[nltk_data]     C:\Users\gdest\AppData\Roaming\nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+[nltk_data] Downloading package omw-1.4 to
+[nltk_data]     C:\Users\gdest\AppData\Roaming\nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+[nltk_data] Downloading package omw-1.4 to
+[nltk_data]     C:\Users\gdest\AppData\Roaming\nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+[C:\Users\gdest\textshield\data\processed\sst2\defenses\eda\bilstm_sst2\42] 6698 EDA copies (35 unchanged)
+[C:\Users\gdest\textshield\data\processed\sst2\defenses\eda\bilstm_sst2\43] 6698 EDA copies (34 unchanged)
+[C:\Users\gdest\textshield\data\processed\sst2\defenses\eda\bilstm_sst2\44] 6698 EDA copies (34 unchanged)
+eda exit=0

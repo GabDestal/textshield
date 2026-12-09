@@ -212,11 +212,23 @@ def check_comparable(runs: pd.DataFrame) -> None:
             raise ValueError(f"Runs are not comparable: {col} = {sorted(map(str, values))}")
 
 
-def robustness_table(runs: pd.DataFrame) -> pd.DataFrame:
+def robustness_table(
+    runs: pd.DataFrame, preservation: dict[str, float] | None = None
+) -> pd.DataFrame:
     """Mean and std (over seeds) of every robustness metric, per model x attack.
+
+    With ``preservation`` (label-preservation rate of each attack's successful adversarial
+    examples, from the manual labels), adds ``label_preservation_rate`` and the **valid ASR**,
+    ``attack_success_rate x label_preservation_rate``: the share of attacked examples where the
+    attack found an example that still carries the gold label, i.e. a genuine adversarial
+    example. The rate is per attack, pooled over models (one seed, ~33 labels per attack), so
+    it is a correction of the order of magnitude, not a per-model estimate. Attacks without a
+    rate (back-translation: its labels are calibration candidates, not successful attacks)
+    get no valid ASR.
 
     Args:
         runs: Output of :func:`collect_attack_runs`.
+        preservation: ``{attack: rate}``, e.g. from :func:`label_preservation_by_attack`.
 
     Returns:
         One row per (model, attack) with ``n_seeds`` and ``<metric>_mean`` / ``<metric>_std``.
@@ -228,8 +240,31 @@ def robustness_table(runs: pd.DataFrame) -> pd.DataFrame:
             vals = g[metric].dropna().astype(float)
             mean, std = mean_std(vals.tolist()) if len(vals) else (None, None)
             row[f"{metric}_mean"], row[f"{metric}_std"] = mean, std
+        if preservation is not None:
+            rate = preservation.get(attack)
+            asr, asr_std = row["attack_success_rate_mean"], row["attack_success_rate_std"]
+            row["label_preservation_rate"] = rate
+            valid = rate is not None and asr is not None
+            row["valid_attack_success_rate_mean"] = asr * rate if valid else None
+            row["valid_attack_success_rate_std"] = (
+                asr_std * rate if valid and asr_std is not None else None
+            )
         rows.append(row)
     return pd.DataFrame(rows)
+
+
+def label_preservation_by_attack(path: Path) -> dict[str, float]:
+    """Label-preservation rate per attack, pooled over models, from the error analysis.
+
+    Args:
+        path: ``preservation_by_model_attack.csv`` (see :func:`error_analysis`).
+
+    Returns:
+        ``{attack: rate}`` from the ``model == "all"`` rows (the ``all`` attack excluded).
+    """
+    t = pd.read_csv(path)
+    t = t[(t["model"] == "all") & (t["attack"] != "all")]
+    return dict(zip(t["attack"], t["label_preserved_rate"].astype(float), strict=True))
 
 
 # --------------------------------------------------------------------------- labelling sheet
@@ -949,6 +984,11 @@ def main(argv: list[str] | None = None) -> None:
         help="defended vs clean significance table from every configs/*.yaml with `defense:`",
     )
     parser.add_argument("--defense-config", default="configs/defenses.yaml")
+    parser.add_argument(
+        "--preservation",
+        default="results/labelling/sst2_seed42/error_analysis/preservation_by_model_attack.csv",
+        help="label-preservation rates per attack (valid ASR column); skipped if absent",
+    )
     parser.add_argument("--results-root", default="results")
     args = parser.parse_args(argv)
     from models.utils import resolve_path
@@ -975,7 +1015,10 @@ def main(argv: list[str] | None = None) -> None:
         return
     runs = collect_attack_runs(root)
     check_comparable(runs)
-    table = robustness_table(runs)
+    pres_path = resolve_path(args.preservation)
+    table = robustness_table(
+        runs, label_preservation_by_attack(pres_path) if pres_path.exists() else None
+    )
     runs.to_csv(root / "robustness_runs.csv", index=False)
     table.to_csv(root / "robustness_table.csv", index=False)
     pd.set_option("display.width", 200)

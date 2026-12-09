@@ -50,6 +50,17 @@ scratch** with the same seed as the clean model it is compared to.
   added to the training set (TextAttack's own adversarial training regenerates each epoch,
   which costs about 3× more). Static AT can overfit to the clean model's specific weaknesses;
   the adaptive re-attack in section 2 measures exactly that.
+- **Limitation: label noise from TextFooler.** The manual labels
+  (`results/labelling/sst2_seed42/error_analysis/`) show that about 40% of TextFooler's
+  successful attacks (14/34: 10 `no`, 4 `unsure`) change the label: the "adversarial" text
+  really says something else, e.g. a word swapped for an antonym-like neighbour. AT keeps the
+  *gold* label of the source phrase, so about 40% of the TextFooler half of the AT data (about
+  20% of all AT examples) is likely mislabelled. DeepWordBug's typos preserved the label in
+  33/33. So AT here mixes robustness training with label noise, which can cost clean accuracy
+  and blur the TextFooler result. This is reported as a limitation and not corrected (filtering
+  would need a label-preservation check on 3,349 examples per model and seed; similarity scores
+  do not separate the two, see `docs/backtranslation_attack.md`). The same labels give the
+  **valid ASR** column of the robustness table: ASR × the attack's label-preservation rate.
 - **Ratio ablation (CLAUDE.md):** r ∈ {2.5%, 5%, 10%}. The smaller sets are nested random subsets
   of the 10% set (one fixed permutation per recipe, prefixes taken), so the comparison is
   monotone: same pool, no extra generation.
@@ -161,7 +172,7 @@ builds `comparisons.csv` from whatever runs are finished (and lists the missing 
 | BiLSTM training, T4 | ~4 min | not measured, estimate |
 | BiLSTM, 3 recipes, laptop CPU | 7.6 min per seed | measured; ×1.5 ≈ 11.5 min |
 | AT generation, DistilBERT (T4) | ≈ 0.10 s per DWB success, 0.32 s per TF success → 3,349 each ≈ 24 min per seed | from the per-example times of the subset runs |
-| AT generation, BiLSTM (laptop CPU) | ≈ 0.16 s and 0.48 s per success ≈ 36 min per seed | same |
+| AT generation, BiLSTM (laptop CPU) | measured: 0.04 s and 0.13 s per success, ≈ 10 min per seed (ASR on the source phrases: DWB 68-73%, TF 97%) | `data/processed/sst2/defenses/adversarial/bilstm_sst2/*/manifest.json` |
 
 **Plan (10% runs first, seed-major within each stage, everything resumable):**
 
@@ -173,15 +184,15 @@ builds `comparisons.csv` from whatever runs are finished (and lists the missing 
 | | train DistilBERT AT-10, EDA-10, BT-10 × 3 seeds | T4 | 0.9 h |
 | | attack those 9 models × 4 attacks | T4 | 1.6 h |
 | | install, data check, gate | T4 | 0.25 h |
-| laptop | AT generation BiLSTM, 3 seeds; EDA | CPU | 1.8 h |
-| **Kaggle v2** | train DistilBERT AT-5, AT-2.5 + BiLSTM all 5 configs × 3 seeds | T4 | 0.6 + 1.0 h |
+| laptop | AT generation BiLSTM, 3 seeds; EDA | CPU | done: 0.5 h measured (DWB 2 min, TF 7-8 min per seed) |
+| **Kaggle v2** (`VERSION = 2`; attach v1's output) | train BiLSTM all 5 configs (10% first) + DistilBERT AT-5, AT-2.5, × 3 seeds | T4 | 1.0 + 0.6 h |
 | | attack DistilBERT AT-5, AT-2.5 (6 models × 4) | T4 | 1.0 h |
 | | install, data check, gate | T4 | 0.25 h |
 | laptop | attack BiLSTM, 15 models × 4 attacks, one process | CPU | 2.9 h |
 | local | bootstrap, McNemar, tables | CPU | minutes |
 
 **Total: about 7.1 Kaggle GPU hours** in 2 notebook versions (each under the 12 h session
-limit; the weekly quota is 30 h), plus about 4.7 laptop hours, run one process at a time per the
+limit; the weekly quota is 30 h), plus about 3.4 laptop hours, run one process at a time per the
 memory pitfall. v1 is the main DistilBERT comparison (clean, AT-10, EDA-10, BT-10) on its own,
 so it can be analysed while the rest runs.
 

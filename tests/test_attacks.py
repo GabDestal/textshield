@@ -187,6 +187,25 @@ def test_robustness_table_mean_std(tmp_path: Path) -> None:
     assert row["n_seeds"] == 2
     assert row["accuracy_under_attack_mean"] == pytest.approx(0.3)
     assert row["accuracy_under_attack_std"] == pytest.approx(np.std([0.2, 0.4], ddof=1))
+    assert "valid_attack_success_rate_mean" not in table  # no labels given: no column
+
+    valid = robustness_table(collect_attack_runs(tmp_path), {"pwws": 26 / 33}).iloc[0]
+    assert valid["label_preservation_rate"] == pytest.approx(26 / 33)
+    assert valid["valid_attack_success_rate_mean"] == pytest.approx(
+        row["attack_success_rate_mean"] * 26 / 33
+    )
+    other = robustness_table(collect_attack_runs(tmp_path), {"textfooler": 0.5}).iloc[0]
+    assert other["valid_attack_success_rate_mean"] is None  # attack without labels
+
+
+def test_label_preservation_by_attack() -> None:
+    from src.evaluation import label_preservation_by_attack
+
+    path = (
+        REPO_ROOT / "results/labelling/sst2_seed42/error_analysis/preservation_by_model_attack.csv"
+    )
+    rates = label_preservation_by_attack(path)
+    assert rates == pytest.approx({"deepwordbug": 33 / 33, "pwws": 26 / 33, "textfooler": 20 / 34})
 
 
 @pytest.mark.slow
