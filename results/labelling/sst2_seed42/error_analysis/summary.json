@@ -1,0 +1,9 @@
+{
+  "labelling_sha256": "bd3e5352192e0bb27cf703051a5c5227495d1c3a00b986614a0526c982f4831c",
+  "n_rows": 200,
+  "n_attack_rows": 100,
+  "attack_label_preserved_rate": 0.79,
+  "tau_selected": 0.7,
+  "tau_in_config": 0.7,
+  "min_label_preservation": 0.9
+}

@@ -1,0 +1,6 @@
+calibration_bin,n,n_preserved,preservation,passes
+0.7,20,19,0.95,True
+0.8,20,18,0.9,True
+0.85,20,20,1.0,True
+0.9,20,19,0.95,True
+0.95,20,20,1.0,True

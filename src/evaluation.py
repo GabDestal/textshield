@@ -478,6 +478,175 @@ def export_labelling(out_dir: Path, attack_root: Path, attack_config: Path) -> N
     print(f"{len(sheet)} rows -> {out_dir}")
 
 
+ERROR_TYPES = (
+    "synonym_swap",
+    "typo",
+    "negation_flip",
+    "named_entity",
+    "semantic_drift",
+    "paraphrase",
+    "none",
+)
+_PRESERVED_CANON = {"y": "yes", "n": "no", "u": "unsure"}
+
+
+def parse_labels(sheet: pd.DataFrame, key: pd.DataFrame) -> pd.DataFrame:
+    """Join the labelled sheet to its key and normalize the two label columns.
+
+    Args:
+        sheet: Labelled ``labelling.csv`` (``id``, ``label_preserved``, ``error_type``).
+        key: Its ``key.csv`` (``id``, ``source``, ``model``, ``attack``, ``calibration_bin``).
+
+    Returns:
+        One row per sheet row: the key columns plus ``label_preserved`` (yes/no/unsure),
+        ``error_types`` (list, main first) and ``error_type_main``. ``attack`` is
+        ``backtranslation`` for calibration rows.
+
+    Raises:
+        ValueError: If a row is unlabelled or uses an unknown value or code.
+    """
+    df = key.merge(sheet[["id", "label_preserved", "error_type"]], on="id", validate="one_to_one")
+    if len(df) != len(sheet):
+        raise ValueError("sheet and key ids differ")
+    lp = df["label_preserved"].fillna("").astype(str).str.strip().str.lower()
+    lp = lp.replace(_PRESERVED_CANON)
+    types = (
+        df["error_type"]
+        .fillna("")
+        .astype(str)
+        .str.lower()
+        .map(lambda s: [t.strip() for t in s.split(";") if t.strip()])
+    )
+    bad = df.loc[~lp.isin(PRESERVED_VALUES) | (types.str.len() == 0), "id"].tolist()
+    bad += [
+        i for i, ts in zip(df["id"], types, strict=True) if any(t not in ERROR_TYPES for t in ts)
+    ]
+    if bad:
+        raise ValueError(f"unlabelled or unknown label values in rows {sorted(set(bad))[:10]}")
+    attack = df["attack"].where(df["source"] != BACKTRANSLATION, BACKTRANSLATION)
+    return df.assign(
+        attack=attack,
+        label_preserved=lp,
+        error_types=types,
+        error_type_main=types.str[0],
+    )
+
+
+def error_analysis(labels: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    """Error-analysis tables from :func:`parse_labels` output.
+
+    Args:
+        labels: Parsed labels.
+
+    Returns:
+        ``error_type_counts``: per attack (back-translation calibration candidates included as
+        ``backtranslation``) and error type, rows whose main type it is (``n_main``) and rows
+        that mention it at all (``n_any``).
+        ``preservation_by_model_attack``: successful TextAttack attacks per model x attack (plus
+        ``all`` margins), counts of yes / no / unsure and the label-preserved rate. Rows with
+        ``label_preserved != yes`` are not adversarial examples.
+    """
+    long = labels.explode("error_types")
+    any_counts = long.groupby(["attack", "error_types"]).size().rename("n_any")
+    main_counts = labels.groupby(["attack", "error_type_main"]).size().rename("n_main")
+    idx = pd.MultiIndex.from_product(
+        [sorted(labels["attack"].unique()), list(ERROR_TYPES)], names=["attack", "error_type"]
+    )
+    counts = (
+        pd.concat([main_counts.rename_axis(idx.names), any_counts.rename_axis(idx.names)], axis=1)
+        .reindex(idx, fill_value=0)
+        .fillna(0)
+        .astype(int)
+        .reset_index()
+    )
+    att = labels[labels["source"] != BACKTRANSLATION]
+    rows = []
+    groups = [(m, a) for m in sorted(att["model"].unique()) for a in sorted(att["attack"].unique())]
+    groups += [(m, "all") for m in sorted(att["model"].unique())]
+    groups += [("all", a) for a in sorted(att["attack"].unique())] + [("all", "all")]
+    for m, a in groups:
+        g = att[((att["model"] == m) | (m == "all")) & ((att["attack"] == a) | (a == "all"))]
+        vc = g["label_preserved"].value_counts()
+        n = len(g)
+        rows.append(
+            {
+                "model": m,
+                "attack": a,
+                "n": n,
+                "n_yes": int(vc.get("yes", 0)),
+                "n_no": int(vc.get("no", 0)),
+                "n_unsure": int(vc.get("unsure", 0)),
+                "label_preserved_rate": vc.get("yes", 0) / n if n else float("nan"),
+            }
+        )
+    return {"error_type_counts": counts, "preservation_by_model_attack": pd.DataFrame(rows)}
+
+
+def labels_sha256(sheet: pd.DataFrame) -> str:
+    """Hash of the sheet's content (ids, texts and labels), independent of line endings.
+
+    Args:
+        sheet: ``labelling.csv`` read with ``keep_default_na=False``.
+
+    Returns:
+        Hex sha256.
+    """
+    import hashlib
+
+    canon = (
+        sheet.astype(str).apply(lambda c: c.str.strip()).to_csv(index=False, lineterminator="\n")
+    )
+    return hashlib.sha256(canon.encode("utf-8")).hexdigest()
+
+
+def write_error_analysis(sheet_dir: Path, attack_config: Path) -> Path:
+    """Compute the error analysis and tau calibration from a labelled sheet.
+
+    Derived outputs (rebuilt on every call, like the robustness table); ``summary.json`` records
+    the hash of the ``labelling.csv`` they came from, so stale outputs are detectable.
+
+    Args:
+        sheet_dir: Folder holding ``labelling.csv`` and ``key.csv``.
+        attack_config: ``configs/attacks.yaml`` (calibration bins and bar).
+
+    Returns:
+        The output folder ``<sheet_dir>/error_analysis``.
+
+    Raises:
+        ValueError: If the config has no backtranslation section.
+    """
+    from models.utils import load_attack_config
+
+    bt = load_attack_config(attack_config).backtranslation
+    if bt is None:
+        raise ValueError(f"{attack_config} has no backtranslation section")
+    sheet = pd.read_csv(sheet_dir / "labelling.csv", keep_default_na=False, dtype=str)
+    key = pd.read_csv(sheet_dir / "key.csv")
+    labels = parse_labels(sheet, key)
+    tables = error_analysis(labels)
+    tau, calib = select_tau(sheet, key, bt.calibration_bins, bt.min_label_preservation)
+    out = sheet_dir / "error_analysis"
+    out.mkdir(exist_ok=True)
+    for name, t in tables.items():
+        t.to_csv(out / f"{name}.csv", index=False)
+    calib.to_csv(out / "tau_calibration.csv", index=False)
+    labels.drop(columns=["error_types"]).to_csv(out / "labels_joined.csv", index=False)
+    pres = tables["preservation_by_model_attack"]
+    overall = pres[(pres["model"] == "all") & (pres["attack"] == "all")].iloc[0]
+    summary = {
+        "labelling_sha256": labels_sha256(sheet),
+        "n_rows": len(sheet),
+        "n_attack_rows": int(overall["n"]),
+        "attack_label_preserved_rate": float(overall["label_preserved_rate"]),
+        "tau_selected": tau,
+        "tau_in_config": bt.tau,
+        "min_label_preservation": bt.min_label_preservation,
+    }
+    (out / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    print(f"error analysis -> {out}")
+    return out
+
+
 def main(argv: list[str] | None = None) -> None:
     """Write the robustness summary (derived from per-run results, so rebuilt every call).
 
@@ -492,10 +661,19 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--export-labelling", default=None, metavar="DIR", help="write the labelling sheet"
     )
+    parser.add_argument(
+        "--error-analysis",
+        default=None,
+        metavar="DIR",
+        help="summarize a labelled sheet folder (labelling.csv + key.csv)",
+    )
     args = parser.parse_args(argv)
     from models.utils import resolve_path
 
     root = resolve_path(args.attack_root)
+    if args.error_analysis:
+        write_error_analysis(resolve_path(args.error_analysis), resolve_path(args.attack_config))
+        return
     if args.export_labelling:
         export_labelling(
             resolve_path(args.export_labelling), root, resolve_path(args.attack_config)
