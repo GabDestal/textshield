@@ -188,7 +188,7 @@ builds `comparisons.csv` from whatever runs are finished (and lists the missing 
 | **Kaggle v2** (`VERSION = 2`; attach v1's output) | train BiLSTM all 5 configs (10% first) + DistilBERT AT-5, AT-2.5, × 3 seeds | T4 | 1.0 + 0.6 h |
 | | attack DistilBERT AT-5, AT-2.5 (6 models × 4) | T4 | 1.0 h |
 | | install, data check, gate | T4 | 0.25 h |
-| laptop | attack BiLSTM, 15 models × 4 attacks, one process | CPU | 2.9 h |
+| laptop | attack BiLSTM, 15 models × 4 attacks, one process | CPU | done: 0.8 h measured (estimate was 2.9 h) |
 | local | bootstrap, McNemar, tables | CPU | minutes |
 
 **Total: about 7.1 Kaggle GPU hours** in 2 notebook versions (each under the 12 h session

@@ -1,0 +1,16 @@
+{
+  "model": "bilstm_sst2_at10",
+  "attack": "backtranslation",
+  "seed": 42,
+  "recipe": {
+    "name": "backtranslation",
+    "textattack_recipe": null
+  },
+  "query_budget": 2000,
+  "similarity_model": "sentence-transformers/all-mpnet-base-v2",
+  "checkpoint_sha256": "12aef2a12981c362e2d67c8466482801a828705383c85769786d4f5625fe5e8d",
+  "attack_subset_sha256": "ca6dc1fd50fc7bcaea6088660755118c504ce20c1a8fb0bbd43f34a0805aafb8",
+  "textattack_version": "0.3.11",
+  "candidates_sha256": "928748ac769b519f6b964f58156bcd74d3d295089cbe26c8d565bf856f0b603f",
+  "tau": 0.7
+}

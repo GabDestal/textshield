@@ -1,0 +1,5 @@
+distilbert_sst2_at2p5 seed=42
+accuracy=0.9110 macro_f1=0.9110 n=1821
+       class precision    recall        f1  support
+    negative    0.9340    0.8849    0.9088      912
+    positive    0.8903    0.9373    0.9132      909
