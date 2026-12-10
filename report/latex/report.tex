@@ -24,7 +24,6 @@
 Classifiers, and Adversarial Training Buys Little}
 
 \author{Gabriel Destal \\
-  CentraleSupélec \\
   NLP final project (Option 10: adversarial robustness) \\
   \texttt{github.com/GabDestal/textshield}}
 
@@ -194,7 +193,8 @@ still assign the gold label (\emph{yes}, \emph{no}, \emph{unsure}, the last coun
 preserved) and the main error type. Labels are LLM pre-annotations, reviewed and corrected by
 the author. For each TextAttack attack, \emph{valid ASR} $=$ ASR $\times$ the attack's
 label-preservation rate, pooled over models: an estimate of the share of attacked examples
-flipped \emph{without} changing the true label.
+flipped \emph{without} changing the true label. We pool because a model $\times$ attack cell
+holds only 8 or 9 labels; rates carry Wilson 95\% intervals.
 
 \subsection{Defenses}
 Defenses draw on one pool of 12,000 training phrases with at least 8 words. \textbf{Adversarial
@@ -264,11 +264,16 @@ and 13.6\% (RoBERTa); DistilBERT's accuracy under this attack is 17.6\pp\ci{+14.
 above the BiLSTM's. The ordering holds at every threshold (Figure~\ref{fig:tau}): at
 $\tau = 0.95$ the ASRs are 8.3, 9.5, 2.4 and 3.5\%.
 
-\textbf{Valid ASR changes the scale, not the ranking.} With 58.8\% of TextFooler and 78.8\%
-of PWWS successes keeping their label (Section~\ref{sec:error}), valid ASR is 54.2--57.0\% for
-TextFooler and 64.5--72.3\% for PWWS, against raw values above 80\%
-(Figure~\ref{fig:validasr}). DeepWordBug preserved the label in all 33 labelled cases, so its
-valid and raw ASR coincide and it becomes the most \emph{validly} successful attack.
+\textbf{Valid ASR changes the scale of the word-level attacks.} With 58.8\% of TextFooler
+successes (Wilson 95\% CI [42.2, 73.6]) and 78.8\% of PWWS successes ([62.2, 89.3]) keeping
+their label (Section~\ref{sec:error}), valid ASR is 54.2--57.0\% for TextFooler and
+64.5--72.3\% for PWWS, against raw values above 80\% (Figure~\ref{fig:validasr}). DeepWordBug
+preserved the label in all 33 labelled cases ([89.6, 100]), so its valid and raw ASR coincide
+and it becomes the most \emph{validly} successful attack. The ranking of \emph{models} within
+an attack cannot change, by construction: every model's raw ASR is multiplied by the same
+pooled rate. Per-model rates do differ (RoBERTa $\times$ TextFooler keeps the label in 3/9,
+[12.1, 64.6], TF-IDF in 4/8, the BiLSTM in 7/8), but each rests on 8 or 9 examples with
+intervals 32 to 57 points wide, too few to re-rank models.
 
 \begin{table}[t]
 \centering\small
@@ -356,8 +361,9 @@ filled markers are significant after Holm correction over 50 comparisons.}
 \begin{figure*}[t]
 \centering
 \includegraphics[width=0.92\textwidth]{fig3_at_ratio_curve.png}
-\caption{Accuracy change against the adversarial-training ratio (2.5, 5, 10\%), with 95\% CIs.
-Ringed points are Holm-significant.}
+\caption{Accuracy (\%) against the adversarial-training ratio; ratio 0 is the clean model.
+Bands are 95\% bootstrap CIs; ringed points differ significantly from ratio 0 after Holm
+correction.}
 \label{fig:ratio}
 \end{figure*}
 
@@ -392,7 +398,7 @@ back-translation candidates labelled for $\tau$ calibration.}
 defended model gets right and the clean model wrong (\emph{fixed}) and the reverse
 (\emph{broken}) shows that defenses reshuffle more than they repair. For DistilBERT AT-10,
 PWWS fixes 114 and breaks 40 and TextFooler fixes 63 and breaks 12, but back-translation fixes
-52 and breaks 100 and the clean test set fixes 158 and breaks 184. Under DeepWordBug,
+52 and breaks 100, and on the clean test set AT-10 fixes 158 and breaks 184. Under DeepWordBug,
 22.7\% of outcomes change (189 fixed, 152 broken), and 30.2\% for the BiLSTM AT-10 (235 and
 218): large churn for a small net effect.
 
@@ -464,7 +470,7 @@ change of case (L081) or two typos (L063) flip a 125\,M- or 67\,M-parameter mode
 \textbf{Raw ASR overstates attacks.} About 40\% of TextFooler's successes (14/34) and 21\% of
 PWWS's (7/33) are not valid, most of them antonym-like swaps or drifts. Robustness claims based
 on raw word-level ASR are therefore pessimistic by a large margin, and the ranking of attacks
-changes: DeepWordBug, the ``weakest'' word-level competitor by raw ASR, is the most validly
+changes: DeepWordBug, the weakest TextAttack attack by raw ASR, is the most validly
 successful.
 
 \textbf{RoBERTa's extra robustness is partly an artefact.} RoBERTa has the lowest raw
@@ -476,7 +482,7 @@ the meaning.
 \textbf{H1: typos become \unk for the BiLSTM, but this does not explain its gap.} For the
 BiLSTM, 94.4\% of the words DeepWordBug perturbs in successful attacks map to \unk (91.1\%
 after AT-10). AT-10 grows the vocabulary from 13,388 to 14,400 words but still leaves 80.1\%
-of its own training-pool typos unknown, which explains why AT barely helps it. DistilBERT never
+of its own training-pool typos unknown, which is consistent with AT barely helping it. DistilBERT never
 produces an unknown token; it fragments a perturbed word into 2.83 subwords instead of 1.34.
 The hypothesis that \unk explains the BiLSTM's weakness is not supported, however: against
 DeepWordBug the BiLSTM is actually 3.2\pp \emph{more} accurate than DistilBERT (not
@@ -488,7 +494,8 @@ DeepWordBug is not significant either.
 clean accuracy and the 67\,M-parameter DistilBERT at most 0.5\pp, which fits a capacity
 explanation. But with two architectures, size cannot be separated from pretraining, and the
 training loss at the selected checkpoint shows no sign that the BiLSTM underfits the enlarged
-data (defended-to-clean ratio 1.08, 1.07, 0.92). The 20.6\% of probably mislabelled AT
+data (ratio of defended to clean training loss at the selected checkpoint: 1.08, 1.07 and
+0.92 for AT-2.5, AT-5 and AT-10). The 20.6\% of probably mislabelled AT
 examples is a competing explanation: a smaller model that cannot memorise noisy labels may pay
 for them on clean data.
 

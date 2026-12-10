@@ -240,3 +240,18 @@ def test_add_valid_asr_per_run() -> None:
     assert out["valid_attack_success_rate"].iloc[0] == pytest.approx(0.4)
     assert np.isnan(out["valid_attack_success_rate"].iloc[1])
     assert add_valid_asr(runs, None) is runs
+
+
+def test_wilson_interval() -> None:
+    from src.evaluation import wilson_interval
+
+    lo, hi = wilson_interval(20, 34, 0.95)
+    assert round(lo, 3) == 0.422 and round(hi, 3) == 0.736
+    lo, hi = wilson_interval(33, 33, 0.95)  # k == n: upper bound 1, lower bound below 1
+    assert hi == 1.0 and 0.85 < lo < 0.95
+    assert wilson_interval(0, 5, 0.95)[0] == 0.0
+    assert all(np.isnan(v) for v in wilson_interval(0, 0, 0.95))
+    with pytest.raises(ValueError):
+        wilson_interval(4, 3, 0.95)
+    with pytest.raises(ValueError):
+        wilson_interval(1, 3, 1.5)
