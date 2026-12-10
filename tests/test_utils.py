@@ -227,5 +227,8 @@ def test_checkpoint_sha256_is_content_and_path_sensitive(tmp_path: Path) -> None
     (tmp_path / "README.md").write_text("card", encoding="utf-8")
     assert checkpoint_sha256(tmp_path) != h
     assert checkpoint_sha256(tmp_path, exclude=("README.md",)) == h
+    (tmp_path / ".cache" / "hf").mkdir(parents=True)
+    (tmp_path / ".cache" / "hf" / "x.metadata").write_text("etag", encoding="utf-8")
+    assert checkpoint_sha256(tmp_path, exclude=("README.md", ".cache/")) == h
     (tmp_path / "a.bin").write_bytes(b"weightz")
     assert checkpoint_sha256(tmp_path, exclude=("README.md",)) != h

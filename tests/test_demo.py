@@ -26,6 +26,7 @@ from src.demo import (
     InputError,
     checkpoint_dir,
     diff_html,
+    hub_download_dir,
     model_info,
     predict_timed,
     prepare_text,
@@ -210,12 +211,15 @@ def _with_hub(tmp_path: Path, sha: str) -> Path:
     return path
 
 
-def _fake_snapshot(src: Path, dest: Path, calls: list[dict]):  # noqa: ANN202
+def _fake_snapshot(src: Path, calls: list[dict]):  # noqa: ANN202
     def download(**kwargs: object) -> str:
         calls.append(kwargs)
-        if not dest.exists():
-            shutil.copytree(src, dest)
-            (dest / "README.md").write_text("model card", encoding="utf-8")  # not hashed
+        dest = Path(str(kwargs["local_dir"]))
+        shutil.copytree(src, dest, dirs_exist_ok=True)
+        (dest / "README.md").write_text("model card", encoding="utf-8")  # not hashed
+        meta = dest / ".cache" / "huggingface"  # snapshot_download(local_dir=...) metadata
+        meta.mkdir(parents=True, exist_ok=True)
+        (meta / "model.safetensors.metadata").write_text("etag", encoding="utf-8")
         return str(dest)
 
     return download
@@ -240,17 +244,26 @@ def test_resolve_checkpoint_downloads_and_verifies(
     monkeypatch.setenv(CHECKPOINT_ROOT_ENV, str(tmp_path / "empty"))
     src = ckpt_root / "clean_exp" / "42"
     calls: list[dict] = []
-    fake = _fake_snapshot(src, tmp_path / "snapshot", calls)
+    fake = _fake_snapshot(src, calls)
+    cache = tmp_path / "hf"
     cfg = load_demo_config(_with_hub(tmp_path, checkpoint_sha256(src)))
-    r = resolve_checkpoint(cfg, cfg.clean, download=fake)
+    r = resolve_checkpoint(cfg, cfg.clean, download=fake, cache_root=cache)
     assert (r.source, r.verified) == ("hub", True)
+    assert r.directory == hub_download_dir(cfg.clean.hub, cache)
     assert calls[0]["revision"] == FAKE_REV and calls[0]["repo_id"] == "user/tiny"
+    assert calls[0]["local_dir"] == str(r.directory)  # plain copies, no symlinks
     assert set(calls[0]["ignore_patterns"]) == set(HUB_NON_CHECKPOINT_FILES)
     assert (r.directory / "meta.json").exists()
 
+    def offline(**kwargs: object) -> str:
+        raise AssertionError("a verified copy must not be downloaded again")
+
+    again = resolve_checkpoint(cfg, cfg.clean, download=offline, cache_root=cache)
+    assert (again.directory, again.verified) == (r.directory, True)
+
     bad = load_demo_config(_with_hub(tmp_path, "0" * 64))
     with pytest.raises(ChecksumError, match="refusing"):
-        resolve_checkpoint(bad, bad.clean, download=fake)
+        resolve_checkpoint(bad, bad.clean, download=fake, cache_root=cache)
     cfg = load_demo_config(_demo_yaml(tmp_path))  # no hub entry, no local checkpoint
     assert resolve_checkpoint(cfg, cfg.clean).source == "missing"
 
@@ -285,12 +298,12 @@ def test_app_downloads_from_hub(
     ckpt_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     import huggingface_hub
+    from huggingface_hub import constants
 
     src = ckpt_root / "clean_exp" / "42"
     calls: list[dict] = []
-    monkeypatch.setattr(
-        huggingface_hub, "snapshot_download", _fake_snapshot(src, tmp_path / "snap", calls)
-    )
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", _fake_snapshot(src, calls))
+    monkeypatch.setattr(constants, "HF_HOME", str(tmp_path / "hf"))  # not the real cache
     monkeypatch.setenv(CHECKPOINT_ROOT_ENV, str(tmp_path / "empty"))
     monkeypatch.setenv("TEXTSHIELD_DEMO_CONFIG", str(_with_hub(tmp_path, checkpoint_sha256(src))))
     at = _app().run()

@@ -1210,15 +1210,21 @@ def checkpoint_sha256(directory: str | Path, exclude: tuple[str, ...] = ()) -> s
 
     Args:
         directory: Checkpoint directory.
-        exclude: Relative paths to leave out (e.g. a Hub repo's model card).
+        exclude: Relative paths to leave out (e.g. a Hub repo's model card); an entry ending
+            in ``/`` leaves out a whole directory.
 
     Returns:
         Hex digest over sorted relative paths and file bytes.
     """
     directory = Path(directory)
+    dirs = tuple(e for e in exclude if e.endswith("/"))
+
+    def kept(p: Path) -> bool:
+        rel = p.relative_to(directory).as_posix()
+        return rel not in exclude and not rel.startswith(dirs)
+
     h = hashlib.sha256()
-    files = (p for p in directory.rglob("*") if p.is_file())
-    for f in sorted(p for p in files if p.relative_to(directory).as_posix() not in exclude):
+    for f in sorted(p for p in directory.rglob("*") if p.is_file() and kept(p)):
         h.update(f.relative_to(directory).as_posix().encode())
         with open(f, "rb") as fh:
             for chunk in iter(lambda: fh.read(1 << 20), b""):
