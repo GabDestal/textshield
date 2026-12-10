@@ -254,6 +254,30 @@ def robustness_table(
     return pd.DataFrame(rows)
 
 
+def add_valid_asr(runs: pd.DataFrame, preservation: dict[str, float] | None) -> pd.DataFrame:
+    """Per-run valid ASR: ``attack_success_rate x`` the attack's label-preservation rate.
+
+    Same definition as in :func:`robustness_table`, one row per run, so every summary that
+    shows raw ASR can show the valid ASR next to it.
+
+    Args:
+        runs: Output of :func:`collect_attack_runs`.
+        preservation: ``{attack: rate}``; ``None`` leaves ``runs`` unchanged.
+
+    Returns:
+        ``runs`` with ``label_preservation_rate`` and ``valid_attack_success_rate`` inserted
+        right after ``attack_success_rate`` (NaN for attacks without a rate).
+    """
+    if preservation is None:
+        return runs
+    out = runs.copy()
+    rate = out["attack"].map(preservation).astype(float)
+    pos = out.columns.get_loc("attack_success_rate") + 1
+    out.insert(pos, "valid_attack_success_rate", out["attack_success_rate"] * rate)
+    out.insert(pos, "label_preservation_rate", rate)
+    return out
+
+
 def label_preservation_by_attack(path: Path) -> dict[str, float]:
     """Label-preservation rate per attack, pooled over models, from the error analysis.
 
@@ -1060,7 +1084,7 @@ def main(argv: list[str] | None = None) -> None:
     runs = collect_attack_runs(root)
     check_comparable(runs)
     table = robustness_table(runs, preservation)
-    runs.to_csv(root / "robustness_runs.csv", index=False)
+    add_valid_asr(runs, preservation).to_csv(root / "robustness_runs.csv", index=False)
     table.to_csv(root / "robustness_table.csv", index=False)
     pd.set_option("display.width", 200)
     print(table.to_string(index=False, float_format=lambda x: f"{x:.4f}"))

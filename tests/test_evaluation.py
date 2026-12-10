@@ -13,6 +13,7 @@ import pytest
 from models.utils import REPO_ROOT
 from src.evaluation import (
     add_asr_columns,
+    add_valid_asr,
     error_analysis,
     labels_sha256,
     parse_labels,
@@ -219,3 +220,21 @@ def test_add_asr_columns_joins_both_sides() -> None:
     assert (tf.clean_asr, tf.defended_asr) == (0.9, 0.6)
     assert (tf.clean_valid_asr, tf.defended_valid_asr) == (0.54, 0.36)
     assert out[out.metric == "clean"][["clean_asr", "defended_valid_asr"]].isna().all().all()
+
+
+def test_add_valid_asr_per_run() -> None:
+    runs = pd.DataFrame(
+        {
+            "model": ["m", "m"],
+            "attack": ["tf", "bt"],
+            "attack_success_rate": [0.8, 0.2],
+            "accuracy_under_attack": [0.1, 0.6],
+        }
+    )
+    out = add_valid_asr(runs, {"tf": 0.5})
+    cols = list(out.columns)
+    assert cols[cols.index("attack_success_rate") + 1 : cols.index("attack_success_rate") + 3] == [
+        "label_preservation_rate", "valid_attack_success_rate"]
+    assert out["valid_attack_success_rate"].iloc[0] == pytest.approx(0.4)
+    assert np.isnan(out["valid_attack_success_rate"].iloc[1])
+    assert add_valid_asr(runs, None) is runs

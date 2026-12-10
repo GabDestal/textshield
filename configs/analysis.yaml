@@ -1,0 +1,58 @@
+# Phase 5 / 7: analysis of finished runs (src/analysis.py) and report figures + numbers
+# (src/report.py). Every output here is DERIVED from results/ and rebuilt on each call.
+
+dataset: sst2
+out_dir: results/analysis/sst2        # analysis CSV/JSON (derived)
+seeds: [42, 43, 44]
+
+# Clean models in order of capacity / pretraining (the model-capacity ablation axis).
+models:
+  - {experiment: tfidf_logreg_sst2, name: TF-IDF + LR}
+  - {experiment: bilstm_sst2, name: BiLSTM}
+  - {experiment: distilbert_sst2, name: DistilBERT}
+  - {experiment: roberta_sst2, name: RoBERTa-base}
+
+attacks:
+  - {key: deepwordbug, name: DeepWordBug}
+  - {key: textfooler, name: TextFooler}
+  - {key: pwws, name: PWWS}
+  - {key: backtranslation, name: Back-translation}
+
+# Model-capacity ablation: [larger, smaller] pairs, compared with the defense statistics
+# (configs/defenses.yaml: paired bootstrap, Holm over these comparisons, per-seed McNemar).
+capacity_pairs:
+  - [bilstm_sst2, tfidf_logreg_sst2]
+  - [distilbert_sst2, bilstm_sst2]
+  - [roberta_sst2, distilbert_sst2]
+
+# BiLSTM hypothesis 1: DeepWordBug typos become <unk> for the word-level BiLSTM, while
+# DistilBERT's WordPiece tokenizer splits them into known subwords.
+vocab_hypothesis:
+  attacks: [deepwordbug, textfooler, pwws]   # DeepWordBug: the hypothesis; word level: contrast
+  seed: 42
+  bilstm: [bilstm_sst2, bilstm_sst2_at10]
+  transformer: [distilbert_sst2, distilbert_sst2_at10]
+
+# Static-AT transfer check: do the clean model's successful adversarial examples (Phase 3,
+# same seed) still fool the defended model? Needs the defended checkpoints locally; models
+# without one are listed as skipped. A clean model of another seed is the control
+# (how much transfer a merely different training run gives).
+transfer:
+  attacks: [deepwordbug, textfooler, pwws, backtranslation]
+  device: cpu
+  batch_size: 128
+
+report:
+  figures_dir: report/figures
+  numbers_path: report/numbers.md
+  dpi: 200
+  font_size: 9
+  # Reference categorical palette (dataviz skill), fixed slot order, one slot per clean
+  # model above; validated light-mode (adjacent CVD ΔE >= 11.8). Slots 2-4 are below 3:1 on
+  # white, so bars carry direct value labels.
+  palette: ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
+  sequential: ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
+  ink: "#191919"
+  ink_secondary: "#666666"
+  grid: "#e6e6e6"
+  neutral: "#9c9c9c"

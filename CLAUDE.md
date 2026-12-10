@@ -24,7 +24,7 @@ attacks on a fixed random subset of 500–1000 test examples (same subset for ev
 ## Experimental design
 | Axis | Values |
 |---|---|
-| Datasets | SST-2 (binary sentiment), AG News (4-class topic) |
+| Datasets | SST-2 (binary sentiment). AG News (4-class topic) dropped for compute: Future Work |
 | Models | TF-IDF + LogReg (baseline 1), BiLSTM or TextCNN (baseline 2), DistilBERT, RoBERTa-base |
 | Attacks | char-level: DeepWordBug · word-level: TextFooler, PWWS · sentence-level: paraphrase / back-translation |
 | Defenses | adversarial training, data augmentation (EDA / back-translation), stretch: certified (IBP) |
@@ -50,6 +50,8 @@ named-entity change, semantic drift, label-preserving vs label-changing). Export
 - `src/attacks.py` — TextAttack recipes + custom sentence-level attack
 - `src/defenses.py` — adversarial training data generation, augmentation
 - `src/evaluation.py` — metrics, bootstrap CIs, McNemar, error-analysis export
+- `src/analysis.py` — Phase 5: defenses error analysis, BiLSTM hypotheses, capacity ablation → `results/analysis/`
+- `src/report.py` — report figures (`report/figures/`) and `report/numbers.md` (every number + its source)
 - `src/inference.py` — load model, predict, used by `app.py`
 - `app.py` — Streamlit demo (input → prediction → live attack → highlighted diff, confidence, latency, model size)
 
@@ -72,9 +74,13 @@ named-entity change, semantic drift, label-preserving vs label-changing). Export
 
 ## Roadmap
 - [x] Phase 1 — data download + preprocessing + tests
-- [ ] Phase 2 — baselines (TF-IDF+LR, BiLSTM) + DistilBERT fine-tuning, clean accuracy
-- [ ] Phase 3 — attacks on all models, robustness table
-- [ ] Phase 4 — defenses + ablations, 3 seeds, significance tests
-- [ ] Phase 5 — error analysis export + notebooks/analysis.ipynb
-- [ ] Phase 6 — Streamlit demo + Dockerfile verified
-- [ ] Phase 7 — README completion, report figures
+- [x] Phase 2 — baselines (TF-IDF+LR, BiLSTM) + DistilBERT fine-tuning, clean accuracy
+- [x] Phase 3 — attacks on all models, robustness table
+- [x] Phase 4 — defenses + ablations, 3 seeds, significance tests
+- [x] Phase 5 — error analysis export + notebooks/analysis.ipynb (`src/analysis.py`, `results/analysis/sst2/`)
+- [ ] Phase 6 — Streamlit demo + Dockerfile verified (PR #14, open)
+- [x] Phase 7 — README completion, report figures (`src/report.py`, `report/figures/`, `report/numbers.md`)
+
+## Future Work
+- AG News (4-class topic): download/preprocessing code supports it, but no model, attack or
+  defense was run on it (compute). Everything in results/ is SST-2.

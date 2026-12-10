@@ -1,0 +1,145 @@
+clean,seed,target,target_seed,target_kind,label,attack,skipped,n,n_original_right,n_fooled,fooled_rate
+bilstm_sst2,42,bilstm_sst2,43,control,clean seed 43,deepwordbug,False,306.0,280.0,118.0,0.42142857142857143
+bilstm_sst2,42,bilstm_sst2,43,control,clean seed 43,textfooler,False,391.0,362.0,154.0,0.425414364640884
+bilstm_sst2,42,bilstm_sst2,43,control,clean seed 43,pwws,False,376.0,347.0,153.0,0.4409221902017291
+bilstm_sst2,42,bilstm_sst2,43,control,clean seed 43,backtranslation,False,89.0,75.0,28.0,0.37333333333333335
+bilstm_sst2,42,bilstm_sst2_at2p5,42,defended,AT-2.5,deepwordbug,False,306.0,284.0,65.0,0.22887323943661972
+bilstm_sst2,42,bilstm_sst2_at2p5,42,defended,AT-2.5,textfooler,False,391.0,362.0,121.0,0.3342541436464088
+bilstm_sst2,42,bilstm_sst2_at2p5,42,defended,AT-2.5,pwws,False,376.0,347.0,139.0,0.40057636887608067
+bilstm_sst2,42,bilstm_sst2_at2p5,42,defended,AT-2.5,backtranslation,False,89.0,72.0,24.0,0.3333333333333333
+bilstm_sst2,42,bilstm_sst2_at5,42,defended,AT-5,deepwordbug,False,306.0,277.0,58.0,0.20938628158844766
+bilstm_sst2,42,bilstm_sst2_at5,42,defended,AT-5,textfooler,False,391.0,354.0,101.0,0.2853107344632768
+bilstm_sst2,42,bilstm_sst2_at5,42,defended,AT-5,pwws,False,376.0,339.0,111.0,0.3274336283185841
+bilstm_sst2,42,bilstm_sst2_at5,42,defended,AT-5,backtranslation,False,89.0,68.0,22.0,0.3235294117647059
+bilstm_sst2,42,bilstm_sst2_at10,42,defended,AT-10,deepwordbug,False,306.0,267.0,52.0,0.1947565543071161
+bilstm_sst2,42,bilstm_sst2_at10,42,defended,AT-10,textfooler,False,391.0,340.0,67.0,0.19705882352941176
+bilstm_sst2,42,bilstm_sst2_at10,42,defended,AT-10,pwws,False,376.0,325.0,97.0,0.29846153846153844
+bilstm_sst2,42,bilstm_sst2_at10,42,defended,AT-10,backtranslation,False,89.0,66.0,14.0,0.21212121212121213
+bilstm_sst2,42,bilstm_sst2_eda10,42,defended,EDA-10,deepwordbug,False,306.0,269.0,119.0,0.4423791821561338
+bilstm_sst2,42,bilstm_sst2_eda10,42,defended,EDA-10,textfooler,False,391.0,348.0,140.0,0.40229885057471265
+bilstm_sst2,42,bilstm_sst2_eda10,42,defended,EDA-10,pwws,False,376.0,333.0,134.0,0.4024024024024024
+bilstm_sst2,42,bilstm_sst2_eda10,42,defended,EDA-10,backtranslation,False,89.0,61.0,17.0,0.2786885245901639
+bilstm_sst2,42,bilstm_sst2_bt10,42,defended,BT-10,deepwordbug,False,306.0,282.0,108.0,0.3829787234042553
+bilstm_sst2,42,bilstm_sst2_bt10,42,defended,BT-10,textfooler,False,391.0,362.0,138.0,0.3812154696132597
+bilstm_sst2,42,bilstm_sst2_bt10,42,defended,BT-10,pwws,False,376.0,348.0,140.0,0.40229885057471265
+bilstm_sst2,42,bilstm_sst2_bt10,42,defended,BT-10,backtranslation,False,89.0,77.0,16.0,0.2077922077922078
+bilstm_sst2,43,bilstm_sst2,44,control,clean seed 44,deepwordbug,False,323.0,294.0,131.0,0.445578231292517
+bilstm_sst2,43,bilstm_sst2,44,control,clean seed 44,textfooler,False,400.0,371.0,147.0,0.39622641509433965
+bilstm_sst2,43,bilstm_sst2,44,control,clean seed 44,pwws,False,375.0,348.0,131.0,0.3764367816091954
+bilstm_sst2,43,bilstm_sst2,44,control,clean seed 44,backtranslation,False,100.0,83.0,25.0,0.30120481927710846
+bilstm_sst2,43,bilstm_sst2_at2p5,43,defended,AT-2.5,deepwordbug,False,323.0,295.0,76.0,0.2576271186440678
+bilstm_sst2,43,bilstm_sst2_at2p5,43,defended,AT-2.5,textfooler,False,400.0,367.0,116.0,0.31607629427792916
+bilstm_sst2,43,bilstm_sst2_at2p5,43,defended,AT-2.5,pwws,False,375.0,343.0,109.0,0.3177842565597668
+bilstm_sst2,43,bilstm_sst2_at2p5,43,defended,AT-2.5,backtranslation,False,100.0,83.0,35.0,0.42168674698795183
+bilstm_sst2,43,bilstm_sst2_at5,43,defended,AT-5,deepwordbug,False,323.0,281.0,77.0,0.27402135231316727
+bilstm_sst2,43,bilstm_sst2_at5,43,defended,AT-5,textfooler,False,400.0,353.0,99.0,0.2804532577903683
+bilstm_sst2,43,bilstm_sst2_at5,43,defended,AT-5,pwws,False,375.0,329.0,111.0,0.3373860182370821
+bilstm_sst2,43,bilstm_sst2_at5,43,defended,AT-5,backtranslation,False,100.0,71.0,19.0,0.2676056338028169
+bilstm_sst2,43,bilstm_sst2_at10,43,defended,AT-10,deepwordbug,False,323.0,286.0,64.0,0.22377622377622378
+bilstm_sst2,43,bilstm_sst2_at10,43,defended,AT-10,textfooler,False,400.0,358.0,86.0,0.24022346368715083
+bilstm_sst2,43,bilstm_sst2_at10,43,defended,AT-10,pwws,False,375.0,335.0,93.0,0.27761194029850744
+bilstm_sst2,43,bilstm_sst2_at10,43,defended,AT-10,backtranslation,False,100.0,77.0,26.0,0.33766233766233766
+bilstm_sst2,43,bilstm_sst2_eda10,43,defended,EDA-10,deepwordbug,False,323.0,297.0,101.0,0.3400673400673401
+bilstm_sst2,43,bilstm_sst2_eda10,43,defended,EDA-10,textfooler,False,400.0,374.0,138.0,0.3689839572192513
+bilstm_sst2,43,bilstm_sst2_eda10,43,defended,EDA-10,pwws,False,375.0,349.0,123.0,0.3524355300859599
+bilstm_sst2,43,bilstm_sst2_eda10,43,defended,EDA-10,backtranslation,False,100.0,85.0,34.0,0.4
+bilstm_sst2,43,bilstm_sst2_bt10,43,defended,BT-10,deepwordbug,False,323.0,298.0,136.0,0.4563758389261745
+bilstm_sst2,43,bilstm_sst2_bt10,43,defended,BT-10,textfooler,False,400.0,372.0,164.0,0.44086021505376344
+bilstm_sst2,43,bilstm_sst2_bt10,43,defended,BT-10,pwws,False,375.0,347.0,149.0,0.42939481268011526
+bilstm_sst2,43,bilstm_sst2_bt10,43,defended,BT-10,backtranslation,False,100.0,87.0,27.0,0.3103448275862069
+bilstm_sst2,44,bilstm_sst2,42,control,clean seed 42,deepwordbug,False,303.0,272.0,120.0,0.4411764705882353
+bilstm_sst2,44,bilstm_sst2,42,control,clean seed 42,textfooler,False,401.0,364.0,147.0,0.40384615384615385
+bilstm_sst2,44,bilstm_sst2,42,control,clean seed 42,pwws,False,378.0,341.0,140.0,0.41055718475073316
+bilstm_sst2,44,bilstm_sst2,42,control,clean seed 42,backtranslation,False,110.0,87.0,28.0,0.3218390804597701
+bilstm_sst2,44,bilstm_sst2_at2p5,44,defended,AT-2.5,deepwordbug,False,303.0,272.0,64.0,0.23529411764705882
+bilstm_sst2,44,bilstm_sst2_at2p5,44,defended,AT-2.5,textfooler,False,401.0,365.0,110.0,0.3013698630136986
+bilstm_sst2,44,bilstm_sst2_at2p5,44,defended,AT-2.5,pwws,False,378.0,342.0,123.0,0.35964912280701755
+bilstm_sst2,44,bilstm_sst2_at2p5,44,defended,AT-2.5,backtranslation,False,110.0,90.0,29.0,0.32222222222222224
+bilstm_sst2,44,bilstm_sst2_at5,44,defended,AT-5,deepwordbug,False,303.0,264.0,63.0,0.23863636363636365
+bilstm_sst2,44,bilstm_sst2_at5,44,defended,AT-5,textfooler,False,401.0,353.0,104.0,0.29461756373937675
+bilstm_sst2,44,bilstm_sst2_at5,44,defended,AT-5,pwws,False,378.0,330.0,107.0,0.3242424242424242
+bilstm_sst2,44,bilstm_sst2_at5,44,defended,AT-5,backtranslation,False,110.0,83.0,18.0,0.21686746987951808
+bilstm_sst2,44,bilstm_sst2_at10,44,defended,AT-10,deepwordbug,False,303.0,267.0,53.0,0.19850187265917604
+bilstm_sst2,44,bilstm_sst2_at10,44,defended,AT-10,textfooler,False,401.0,353.0,74.0,0.2096317280453258
+bilstm_sst2,44,bilstm_sst2_at10,44,defended,AT-10,pwws,False,378.0,331.0,101.0,0.30513595166163143
+bilstm_sst2,44,bilstm_sst2_at10,44,defended,AT-10,backtranslation,False,110.0,79.0,22.0,0.27848101265822783
+bilstm_sst2,44,bilstm_sst2_eda10,44,defended,EDA-10,deepwordbug,False,303.0,284.0,81.0,0.2852112676056338
+bilstm_sst2,44,bilstm_sst2_eda10,44,defended,EDA-10,textfooler,False,401.0,375.0,139.0,0.37066666666666664
+bilstm_sst2,44,bilstm_sst2_eda10,44,defended,EDA-10,pwws,False,378.0,354.0,133.0,0.3757062146892655
+bilstm_sst2,44,bilstm_sst2_eda10,44,defended,EDA-10,backtranslation,False,110.0,93.0,29.0,0.3118279569892473
+bilstm_sst2,44,bilstm_sst2_bt10,44,defended,BT-10,deepwordbug,False,303.0,271.0,99.0,0.36531365313653136
+bilstm_sst2,44,bilstm_sst2_bt10,44,defended,BT-10,textfooler,False,401.0,357.0,132.0,0.3697478991596639
+bilstm_sst2,44,bilstm_sst2_bt10,44,defended,BT-10,pwws,False,378.0,334.0,123.0,0.36826347305389223
+bilstm_sst2,44,bilstm_sst2_bt10,44,defended,BT-10,backtranslation,False,110.0,83.0,26.0,0.3132530120481928
+distilbert_sst2,42,distilbert_sst2,43,control,clean seed 43,deepwordbug,True,,,,
+distilbert_sst2,42,distilbert_sst2,43,control,clean seed 43,textfooler,True,,,,
+distilbert_sst2,42,distilbert_sst2,43,control,clean seed 43,pwws,True,,,,
+distilbert_sst2,42,distilbert_sst2,43,control,clean seed 43,backtranslation,True,,,,
+distilbert_sst2,42,distilbert_sst2_at2p5,42,defended,AT-2.5,deepwordbug,True,,,,
+distilbert_sst2,42,distilbert_sst2_at2p5,42,defended,AT-2.5,textfooler,True,,,,
+distilbert_sst2,42,distilbert_sst2_at2p5,42,defended,AT-2.5,pwws,True,,,,
+distilbert_sst2,42,distilbert_sst2_at2p5,42,defended,AT-2.5,backtranslation,True,,,,
+distilbert_sst2,42,distilbert_sst2_at5,42,defended,AT-5,deepwordbug,True,,,,
+distilbert_sst2,42,distilbert_sst2_at5,42,defended,AT-5,textfooler,True,,,,
+distilbert_sst2,42,distilbert_sst2_at5,42,defended,AT-5,pwws,True,,,,
+distilbert_sst2,42,distilbert_sst2_at5,42,defended,AT-5,backtranslation,True,,,,
+distilbert_sst2,42,distilbert_sst2_at10,42,defended,AT-10,deepwordbug,False,358.0,345.0,105.0,0.30434782608695654
+distilbert_sst2,42,distilbert_sst2_at10,42,defended,AT-10,textfooler,False,430.0,416.0,123.0,0.2956730769230769
+distilbert_sst2,42,distilbert_sst2_at10,42,defended,AT-10,pwws,False,391.0,377.0,174.0,0.46153846153846156
+distilbert_sst2,42,distilbert_sst2_at10,42,defended,AT-10,backtranslation,False,59.0,50.0,31.0,0.62
+distilbert_sst2,42,distilbert_sst2_eda10,42,defended,EDA-10,deepwordbug,True,,,,
+distilbert_sst2,42,distilbert_sst2_eda10,42,defended,EDA-10,textfooler,True,,,,
+distilbert_sst2,42,distilbert_sst2_eda10,42,defended,EDA-10,pwws,True,,,,
+distilbert_sst2,42,distilbert_sst2_eda10,42,defended,EDA-10,backtranslation,True,,,,
+distilbert_sst2,42,distilbert_sst2_bt10,42,defended,BT-10,deepwordbug,True,,,,
+distilbert_sst2,42,distilbert_sst2_bt10,42,defended,BT-10,textfooler,True,,,,
+distilbert_sst2,42,distilbert_sst2_bt10,42,defended,BT-10,pwws,True,,,,
+distilbert_sst2,42,distilbert_sst2_bt10,42,defended,BT-10,backtranslation,True,,,,
+distilbert_sst2,43,distilbert_sst2,44,control,clean seed 44,deepwordbug,True,,,,
+distilbert_sst2,43,distilbert_sst2,44,control,clean seed 44,textfooler,True,,,,
+distilbert_sst2,43,distilbert_sst2,44,control,clean seed 44,pwws,True,,,,
+distilbert_sst2,43,distilbert_sst2,44,control,clean seed 44,backtranslation,True,,,,
+distilbert_sst2,43,distilbert_sst2_at2p5,43,defended,AT-2.5,deepwordbug,True,,,,
+distilbert_sst2,43,distilbert_sst2_at2p5,43,defended,AT-2.5,textfooler,True,,,,
+distilbert_sst2,43,distilbert_sst2_at2p5,43,defended,AT-2.5,pwws,True,,,,
+distilbert_sst2,43,distilbert_sst2_at2p5,43,defended,AT-2.5,backtranslation,True,,,,
+distilbert_sst2,43,distilbert_sst2_at5,43,defended,AT-5,deepwordbug,True,,,,
+distilbert_sst2,43,distilbert_sst2_at5,43,defended,AT-5,textfooler,True,,,,
+distilbert_sst2,43,distilbert_sst2_at5,43,defended,AT-5,pwws,True,,,,
+distilbert_sst2,43,distilbert_sst2_at5,43,defended,AT-5,backtranslation,True,,,,
+distilbert_sst2,43,distilbert_sst2_at10,43,defended,AT-10,deepwordbug,True,,,,
+distilbert_sst2,43,distilbert_sst2_at10,43,defended,AT-10,textfooler,True,,,,
+distilbert_sst2,43,distilbert_sst2_at10,43,defended,AT-10,pwws,True,,,,
+distilbert_sst2,43,distilbert_sst2_at10,43,defended,AT-10,backtranslation,True,,,,
+distilbert_sst2,43,distilbert_sst2_eda10,43,defended,EDA-10,deepwordbug,True,,,,
+distilbert_sst2,43,distilbert_sst2_eda10,43,defended,EDA-10,textfooler,True,,,,
+distilbert_sst2,43,distilbert_sst2_eda10,43,defended,EDA-10,pwws,True,,,,
+distilbert_sst2,43,distilbert_sst2_eda10,43,defended,EDA-10,backtranslation,True,,,,
+distilbert_sst2,43,distilbert_sst2_bt10,43,defended,BT-10,deepwordbug,True,,,,
+distilbert_sst2,43,distilbert_sst2_bt10,43,defended,BT-10,textfooler,True,,,,
+distilbert_sst2,43,distilbert_sst2_bt10,43,defended,BT-10,pwws,True,,,,
+distilbert_sst2,43,distilbert_sst2_bt10,43,defended,BT-10,backtranslation,True,,,,
+distilbert_sst2,44,distilbert_sst2,42,control,clean seed 42,deepwordbug,False,383.0,368.0,225.0,0.6114130434782609
+distilbert_sst2,44,distilbert_sst2,42,control,clean seed 42,textfooler,False,447.0,432.0,263.0,0.6087962962962963
+distilbert_sst2,44,distilbert_sst2,42,control,clean seed 42,pwws,False,408.0,393.0,261.0,0.6641221374045801
+distilbert_sst2,44,distilbert_sst2,42,control,clean seed 42,backtranslation,False,64.0,57.0,31.0,0.543859649122807
+distilbert_sst2,44,distilbert_sst2_at2p5,44,defended,AT-2.5,deepwordbug,True,,,,
+distilbert_sst2,44,distilbert_sst2_at2p5,44,defended,AT-2.5,textfooler,True,,,,
+distilbert_sst2,44,distilbert_sst2_at2p5,44,defended,AT-2.5,pwws,True,,,,
+distilbert_sst2,44,distilbert_sst2_at2p5,44,defended,AT-2.5,backtranslation,True,,,,
+distilbert_sst2,44,distilbert_sst2_at5,44,defended,AT-5,deepwordbug,True,,,,
+distilbert_sst2,44,distilbert_sst2_at5,44,defended,AT-5,textfooler,True,,,,
+distilbert_sst2,44,distilbert_sst2_at5,44,defended,AT-5,pwws,True,,,,
+distilbert_sst2,44,distilbert_sst2_at5,44,defended,AT-5,backtranslation,True,,,,
+distilbert_sst2,44,distilbert_sst2_at10,44,defended,AT-10,deepwordbug,True,,,,
+distilbert_sst2,44,distilbert_sst2_at10,44,defended,AT-10,textfooler,True,,,,
+distilbert_sst2,44,distilbert_sst2_at10,44,defended,AT-10,pwws,True,,,,
+distilbert_sst2,44,distilbert_sst2_at10,44,defended,AT-10,backtranslation,True,,,,
+distilbert_sst2,44,distilbert_sst2_eda10,44,defended,EDA-10,deepwordbug,True,,,,
+distilbert_sst2,44,distilbert_sst2_eda10,44,defended,EDA-10,textfooler,True,,,,
+distilbert_sst2,44,distilbert_sst2_eda10,44,defended,EDA-10,pwws,True,,,,
+distilbert_sst2,44,distilbert_sst2_eda10,44,defended,EDA-10,backtranslation,True,,,,
+distilbert_sst2,44,distilbert_sst2_bt10,44,defended,BT-10,deepwordbug,True,,,,
+distilbert_sst2,44,distilbert_sst2_bt10,44,defended,BT-10,textfooler,True,,,,
+distilbert_sst2,44,distilbert_sst2_bt10,44,defended,BT-10,pwws,True,,,,
+distilbert_sst2,44,distilbert_sst2_bt10,44,defended,BT-10,backtranslation,True,,,,

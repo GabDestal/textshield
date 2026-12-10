@@ -1,0 +1,29 @@
+model,attack,tokenizer,scope,vocab_size,n_words,orig_unk_rate,pert_unk_rate,pert_unk_given_orig_known,orig_subwords_mean,pert_subwords_mean,pert_single_piece_rate
+bilstm_sst2,deepwordbug,word vocabulary,successful attacks,13388.0,819,0.002442002442002442,0.9438339438339438,0.9436964504283966,,,
+bilstm_sst2,deepwordbug,word vocabulary,all attacked examples,13388.0,1223,0.006541291905151268,0.9354047424366312,0.9374485596707819,,,
+bilstm_sst2,deepwordbug,word vocabulary,AT pool (training data),13388.0,11028,0.0,0.9438701487123685,0.9438701487123685,,,
+bilstm_sst2,textfooler,word vocabulary,successful attacks,13388.0,799,0.016270337922403004,0.19774718397997496,0.2010178117048346,,,
+bilstm_sst2,textfooler,word vocabulary,all attacked examples,13388.0,888,0.016891891891891893,0.1981981981981982,0.2016036655211913,,,
+bilstm_sst2,textfooler,word vocabulary,AT pool (training data),13388.0,8666,0.00023078698361412417,0.20782367874451882,0.2077562326869806,,,
+bilstm_sst2,pwws,word vocabulary,successful attacks,13388.0,814,0.03194103194103194,0.23095823095823095,0.23730964467005075,,,
+bilstm_sst2,pwws,word vocabulary,all attacked examples,13388.0,930,0.03870967741935484,0.24086021505376345,0.2483221476510067,,,
+bilstm_sst2_at10,deepwordbug,word vocabulary,successful attacks,14400.0,741,0.010796221322537112,0.9109311740890689,0.9099590723055935,,,
+bilstm_sst2_at10,deepwordbug,word vocabulary,all attacked examples,14400.0,1173,0.008525149190110827,0.887468030690537,0.8873602751504729,,,
+bilstm_sst2_at10,deepwordbug,word vocabulary,AT pool (training data),14400.0,11028,0.0,0.8010518679724338,0.8010518679724338,,,
+bilstm_sst2_at10,textfooler,word vocabulary,successful attacks,14400.0,882,0.030612244897959183,0.23015873015873015,0.23742690058479532,,,
+bilstm_sst2_at10,textfooler,word vocabulary,all attacked examples,14400.0,924,0.031385281385281384,0.22943722943722944,0.23687150837988827,,,
+bilstm_sst2_at10,textfooler,word vocabulary,AT pool (training data),14400.0,8666,0.00023078698361412417,0.0912762520193861,0.09118190212373038,,,
+bilstm_sst2_at10,pwws,word vocabulary,successful attacks,14400.0,788,0.025380710659898477,0.2918781725888325,0.2994791666666667,,,
+bilstm_sst2_at10,pwws,word vocabulary,all attacked examples,14400.0,918,0.03159041394335512,0.29520697167755994,0.3025871766029246,,,
+distilbert_sst2,deepwordbug,WordPiece,successful attacks,,871,,0.0,,1.338691159586682,2.82548794489093,0.06659012629161883
+distilbert_sst2,deepwordbug,WordPiece,all attacked examples,,1318,,0.0,,1.3861911987860394,2.7716236722306524,0.07890743550834597
+distilbert_sst2,textfooler,WordPiece,successful attacks,,993,,0.0,,1.1983887210473314,1.8136958710976838,0.4602215508559919
+distilbert_sst2,textfooler,WordPiece,all attacked examples,,1126,,0.0,,1.191829484902309,1.7744227353463589,0.4822380106571936
+distilbert_sst2,pwws,WordPiece,successful attacks,,807,,0.0,,1.2156133828996283,1.828996282527881,0.5204460966542751
+distilbert_sst2,pwws,WordPiece,all attacked examples,,1089,,0.0,,1.2038567493112948,1.7970615243342516,0.5371900826446281
+distilbert_sst2_at10,deepwordbug,WordPiece,successful attacks,,1068,,0.0,,1.3782771535580525,2.730337078651685,0.07303370786516854
+distilbert_sst2_at10,deepwordbug,WordPiece,all attacked examples,,1881,,0.0,,1.3561935140882508,2.728335991493886,0.07230196703880915
+distilbert_sst2_at10,textfooler,WordPiece,successful attacks,,1235,,0.0,,1.1878542510121457,1.7125506072874495,0.5230769230769231
+distilbert_sst2_at10,textfooler,WordPiece,all attacked examples,,1497,,0.0,,1.1730126920507682,1.665998663994656,0.5490981963927856
+distilbert_sst2_at10,pwws,WordPiece,successful attacks,,863,,0.0,,1.2247972190034762,1.8215527230590962,0.5272305909617613
+distilbert_sst2_at10,pwws,WordPiece,all attacked examples,,1345,,0.0,,1.1947955390334573,1.7561338289962825,0.5524163568773234

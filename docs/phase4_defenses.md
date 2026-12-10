@@ -1,7 +1,7 @@
-# Phase 4: defenses (implemented, not run yet)
+# Phase 4: defenses (run; results in `results/defenses/sst2/`)
 
-Scope: SST-2, DistilBERT and BiLSTM, 3 seeds (42, 43, 44). AG News waits until this phase is
-done on SST-2.
+Scope: SST-2, DistilBERT and BiLSTM, 3 seeds (42, 43, 44). AG News was dropped (Future Work
+in README).
 
 Code: `src/defenses.py` (generation, `apply_defense`), `src/training.py` (a config with a
 `defense:` section), `src/evaluation.py` (statistics), `configs/defenses.yaml` (shared settings),
