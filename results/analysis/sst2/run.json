@@ -1,0 +1,22 @@
+{
+  "config": "configs/analysis.yaml",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "statistics": {
+    "n_bootstrap": 10000,
+    "ci_level": 0.95,
+    "alpha": 0.05,
+    "seed": 42,
+    "mcnemar_exact_below": 25,
+    "attacks": [
+      "deepwordbug",
+      "textfooler",
+      "pwws",
+      "backtranslation"
+    ]
+  },
+  "failed_result_value": "failed"
+}

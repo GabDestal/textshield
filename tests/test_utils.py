@@ -15,6 +15,7 @@ from models.utils import (
     ExperimentConfig,
     dir_size_bytes,
     get_device,
+    load_analysis_config,
     load_attack_config,
     load_config,
     load_raw_config,
@@ -31,6 +32,8 @@ MODEL_CONFIGS = sorted(
     if not p.name.startswith(("base_", "smoke_"))
     and p.name not in ("attacks.yaml", "defenses.yaml", "demo.yaml")
 )
+# Suite-level configs (not experiments), kept out of the list above.
+MODEL_CONFIGS = [p for p in MODEL_CONFIGS if p.name != "analysis.yaml"]
 
 
 def _draw() -> tuple[float, float, float]:
@@ -189,3 +192,27 @@ def test_attack_config_backtranslation_section(tmp_path: Path) -> None:
     p.write_text(yaml.safe_dump(raw), encoding="utf-8")
     with pytest.raises(ValueError, match="num_return_sequences"):
         load_attack_config(p)
+
+
+def test_analysis_config_loads() -> None:
+    cfg = load_analysis_config(CONFIGS / "analysis.yaml")
+    assert [m.experiment for m in cfg.models][0] == "tfidf_logreg_sst2"
+    assert cfg.vocab_hypothesis.attacks[0] == "deepwordbug"
+    assert len(cfg.report.palette) >= len(cfg.models)
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [("capacity_pairs", [["a", "a"]]), ("seeds", []), ("report.palette", ["#000000"])],
+)
+def test_analysis_config_rejects_bad_values(tmp_path: Path, key: str, value: object) -> None:
+    raw = load_raw_config(CONFIGS / "analysis.yaml")
+    *parents, leaf = key.split(".")
+    node = raw
+    for k in parents:
+        node = node[k]
+    node[leaf] = value
+    path = tmp_path / "a.yaml"
+    path.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    with pytest.raises(ValueError):
+        load_analysis_config(path)

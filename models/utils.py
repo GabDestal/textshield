@@ -477,6 +477,120 @@ DEFENSE_TYPES: tuple[str, ...] = ("adversarial", "eda", "backtranslation")
 
 
 @dataclass(frozen=True)
+class NamedModel:
+    """A clean experiment and its display name.
+
+    Attributes:
+        experiment: Experiment name (``results/<experiment>/``).
+        name: Display name in tables and figures.
+    """
+
+    experiment: str
+    name: str
+
+
+@dataclass(frozen=True)
+class NamedAttack:
+    """An attack and its display name.
+
+    Attributes:
+        key: Attack name (``results/attacks/<model>/<key>/``).
+        name: Display name.
+    """
+
+    key: str
+    name: str
+
+
+@dataclass(frozen=True)
+class VocabHypothesisConfig:
+    """BiLSTM hypothesis 1: attack edits become ``<unk>`` for a word vocabulary.
+
+    Attributes:
+        attacks: Attacks whose perturbed words are examined (character level first).
+        seed: Seed of the runs examined.
+        bilstm: Word-vocabulary experiments (their ``vocab.json`` is read).
+        transformer: Subword experiments (their tokenizer is read).
+    """
+
+    attacks: list[str]
+    seed: int
+    bilstm: list[str]
+    transformer: list[str]
+
+
+@dataclass(frozen=True)
+class TransferConfig:
+    """Clean-model adversarial examples replayed on defended models.
+
+    Attributes:
+        attacks: Attacks whose successful examples are replayed.
+        device: Inference device.
+        batch_size: Inference batch size.
+    """
+
+    attacks: list[str]
+    device: str
+    batch_size: int
+
+
+@dataclass(frozen=True)
+class ReportStyleConfig:
+    """Report outputs and figure style.
+
+    Attributes:
+        figures_dir: Figure output folder.
+        numbers_path: ``numbers.md`` output path.
+        dpi: PNG resolution.
+        font_size: Base font size (pt).
+        palette: Categorical colors, fixed slot order (one per clean model first).
+        sequential: Light-to-dark single-hue ramp (heatmaps).
+        ink: Primary text color.
+        ink_secondary: Axis/legend text color.
+        grid: Grid line color.
+        neutral: Neutral mark color (non-significant, reference lines).
+    """
+
+    figures_dir: str
+    numbers_path: str
+    dpi: int
+    font_size: float
+    palette: list[str]
+    sequential: list[str]
+    ink: str
+    ink_secondary: str
+    grid: str
+    neutral: str
+
+
+@dataclass(frozen=True)
+class AnalysisConfig:
+    """Phase 5/7 analysis and report settings (``configs/analysis.yaml``).
+
+    Attributes:
+        dataset: Dataset name.
+        out_dir: Derived analysis outputs.
+        seeds: Training seeds.
+        models: Clean models in capacity order.
+        attacks: Attacks in display order.
+        capacity_pairs: ``[larger, smaller]`` experiment pairs for the capacity ablation.
+        vocab_hypothesis: BiLSTM hypothesis 1 settings.
+        transfer: Transfer check settings.
+        report: Figures and numbers settings.
+    """
+
+    dataset: str
+    out_dir: str
+    seeds: list[int]
+    models: list[NamedModel]
+    attacks: list[NamedAttack]
+    capacity_pairs: list[list[str]]
+    vocab_hypothesis: VocabHypothesisConfig
+    transfer: TransferConfig
+    report: ReportStyleConfig
+
+
+@dataclass(frozen=True)
 class DemoModelConfig:
     """One model shown in the demo.
 
@@ -775,6 +889,30 @@ def load_defense_config(path: str | Path) -> DefenseSuiteConfig:
         raise ValueError("statistics: n_bootstrap >= 1, ci_level and alpha in (0, 1)")
     if not st.attacks:
         raise ValueError("statistics.attacks must be non-empty")
+    return cfg
+
+
+def load_analysis_config(path: str | Path) -> AnalysisConfig:
+    """Load and validate ``configs/analysis.yaml``.
+
+    Args:
+        path: Path to the YAML file.
+
+    Returns:
+        The parsed config.
+
+    Raises:
+        ValueError: On empty lists, malformed pairs, or fewer colors than models.
+    """
+    cfg = _from_dict(AnalysisConfig, load_raw_config(path))
+    if not cfg.seeds or not cfg.models or not cfg.attacks:
+        raise ValueError("seeds, models and attacks must be non-empty")
+    if any(len(p) != 2 or p[0] == p[1] for p in cfg.capacity_pairs):
+        raise ValueError("capacity_pairs: each entry is [larger, smaller], two different models")
+    if len(cfg.report.palette) < len(cfg.models) or len(cfg.report.sequential) < 2:
+        raise ValueError("report: one palette color per model, >= 2 sequential steps")
+    if cfg.transfer.batch_size < 1 or cfg.report.dpi < 1:
+        raise ValueError("transfer.batch_size and report.dpi must be positive")
     return cfg
 
 

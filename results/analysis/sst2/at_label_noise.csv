@@ -1,0 +1,13 @@
+clean,seed,recipe,n,preservation,expected_mislabelled
+bilstm_sst2,42,deepwordbug,3349,1.0,0.0
+bilstm_sst2,42,textfooler,3349,0.5882352941176471,1379.0
+bilstm_sst2,43,deepwordbug,3349,1.0,0.0
+bilstm_sst2,43,textfooler,3349,0.5882352941176471,1379.0
+bilstm_sst2,44,deepwordbug,3349,1.0,0.0
+bilstm_sst2,44,textfooler,3349,0.5882352941176471,1379.0
+distilbert_sst2,42,deepwordbug,3349,1.0,0.0
+distilbert_sst2,42,textfooler,3349,0.5882352941176471,1379.0
+distilbert_sst2,43,deepwordbug,3349,1.0,0.0
+distilbert_sst2,43,textfooler,3349,0.5882352941176471,1379.0
+distilbert_sst2,44,deepwordbug,3349,1.0,0.0
+distilbert_sst2,44,textfooler,3349,0.5882352941176471,1379.0
