@@ -590,6 +590,48 @@ class AnalysisConfig:
     report: ReportStyleConfig
 
 
+@dataclass(frozen=True)
+class DemoModelConfig:
+    """One model shown in the demo.
+
+    Attributes:
+        name: Display name.
+        experiment: Experiment name (checkpoint folder under the checkpoint root).
+        seed: Training seed (checkpoint subfolder).
+    """
+
+    name: str
+    experiment: str
+    seed: int
+
+
+@dataclass(frozen=True)
+class DemoConfig:
+    """Streamlit demo settings (``configs/demo.yaml``).
+
+    Attributes:
+        checkpoint_root: Folder holding ``<experiment>/<seed>/`` checkpoints.
+        device: Inference device (``cpu`` keeps latencies comparable across machines).
+        seed: Seed set before every live attack (DeepWordBug's edits are random).
+        max_words: Longest accepted input, in whitespace words.
+        max_chars: Longest accepted raw input, in characters (checked before cleaning).
+        attacks: Live attacks offered (``configs/attacks.yaml`` TextAttack recipe names).
+        clean: The undefended model.
+        defended: The defended model.
+        examples: Example inputs.
+    """
+
+    checkpoint_root: str
+    device: str
+    seed: int
+    max_words: int
+    max_chars: int
+    attacks: list[str]
+    clean: DemoModelConfig
+    defended: DemoModelConfig
+    examples: list[str]
+
+
 # --------------------------------------------------------------------------- config loading
 def _coerce(value: Any, expected: Any, where: str) -> Any:
     """Check (and minimally coerce) a YAML value against a dataclass field type.
@@ -871,6 +913,29 @@ def load_analysis_config(path: str | Path) -> AnalysisConfig:
         raise ValueError("report: one palette color per model, >= 2 sequential steps")
     if cfg.transfer.batch_size < 1 or cfg.report.dpi < 1:
         raise ValueError("transfer.batch_size and report.dpi must be positive")
+    return cfg
+
+
+def load_demo_config(path: str | Path) -> DemoConfig:
+    """Load and validate ``configs/demo.yaml``.
+
+    Args:
+        path: Path to the YAML file.
+
+    Returns:
+        The parsed config.
+
+    Raises:
+        ValueError: On out-of-range values or an example longer than the input limits.
+    """
+    cfg = _from_dict(DemoConfig, load_raw_config(path))
+    if cfg.max_words < 1 or cfg.max_chars < 1:
+        raise ValueError("max_words and max_chars must be positive")
+    if not cfg.attacks:
+        raise ValueError("attacks must be non-empty")
+    for ex in cfg.examples:
+        if len(ex) > cfg.max_chars or len(ex.split()) > cfg.max_words:
+            raise ValueError(f"example exceeds the input limits: {ex[:40]!r}")
     return cfg
 
 

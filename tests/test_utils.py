@@ -30,7 +30,7 @@ MODEL_CONFIGS = sorted(
     p
     for p in CONFIGS.glob("*.yaml")
     if not p.name.startswith(("base_", "smoke_"))
-    and p.name not in ("attacks.yaml", "defenses.yaml")
+    and p.name not in ("attacks.yaml", "defenses.yaml", "demo.yaml")
 )
 # Suite-level configs (not experiments), kept out of the list above.
 MODEL_CONFIGS = [p for p in MODEL_CONFIGS if p.name != "analysis.yaml"]

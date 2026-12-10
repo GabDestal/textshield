@@ -1,0 +1,40 @@
+# Streamlit demo (app.py). Attack settings (query budget, recipes) come from configs/attacks.yaml,
+# so a live attack is the same attack as in the robustness tables.
+
+# <experiment>/<seed>/ checkpoints live here. The TEXTSHIELD_CHECKPOINT_ROOT environment variable
+# overrides it (Docker mounts the host's checkpoints/ folder).
+checkpoint_root: checkpoints
+device: cpu          # latencies comparable between the laptop and the Docker image
+seed: 42             # set before every live attack (DeepWordBug's character edits are random)
+
+# Input limits. SST-2 test sentences are at most 56 words / 256 characters; the models truncate
+# at 128 tokens, so longer inputs would be silently cut. They are rejected with a message instead.
+max_words: 60
+max_chars: 400
+
+# Live attacks: one character-level, one word-level. PWWS is slower and similar to TextFooler;
+# back-translation needs the pre-computed candidate pool, so it is not live.
+attacks: [deepwordbug, textfooler]
+
+clean:
+  name: DistilBERT (clean)
+  experiment: distilbert_sst2
+  seed: 42
+defended:
+  name: DistilBERT + adversarial training (10%)
+  experiment: distilbert_sst2_at10
+  seed: 42
+
+# From the 500-sentence attack subset, using the seed-42 batch runs
+# (results/attacks/distilbert_sst2{,_at10}/{textfooler,deepwordbug}/42/examples.csv):
+examples:
+  # TextFooler and DeepWordBug both flip clean DistilBERT; both fail against AT-10.
+  - "something the true film buff will enjoy ."
+  # DeepWordBug flips clean, fails against AT-10.
+  - "this is one of polanski 's best films ."
+  # TextFooler flips clean, fails against AT-10.
+  - "it 's just a silly black genre spoof ."
+  # Both attacks flip both models: the defense's limit.
+  - "even as lame horror flicks go , this is lame ."
+  # TextFooler flips both models with one synonym (perfect -> unblemished).
+  - "as a singular character study , it 's perfect ."

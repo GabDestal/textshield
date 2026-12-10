@@ -78,7 +78,7 @@ named-entity change, semantic drift, label-preserving vs label-changing). Export
 - [x] Phase 3 — attacks on all models, robustness table
 - [x] Phase 4 — defenses + ablations, 3 seeds, significance tests
 - [x] Phase 5 — error analysis export + notebooks/analysis.ipynb (`src/analysis.py`, `results/analysis/sst2/`)
-- [ ] Phase 6 — Streamlit demo + Dockerfile verified (PR #14, open)
+- [x] Phase 6 — Streamlit demo + Dockerfile verified (PR #14)
 - [x] Phase 7 — README completion, report figures (`src/report.py`, `report/figures/`, `report/numbers.md`)
 
 ## Future Work
