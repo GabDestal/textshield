@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import html
+import json
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -324,16 +325,22 @@ def preprocess_dataset(
     Raises:
         FileExistsError: If outputs exist and ``force`` is False.
         KeyError: If ``raw`` lacks a role the spec requires.
+        ValueError: If a committed manifest exists without its outputs (a fresh clone: the
+            parquet files are git-ignored) and the rebuilt splits do not match its hashes.
     """
     spec = DATASET_SPECS[name]
     manifest_path = out_dir / "manifest.json"
+    outputs = [out_dir / f"{role}.parquet" for role in ("train", "val", "test")]
+    outputs.append(out_dir / "attack_subset.csv")
+    # A committed manifest without its outputs is a lock file: rebuild, then verify against it.
+    expected: dict[str, Any] | None = None
     if manifest_path.exists() and not force:
-        raise FileExistsError(f"{out_dir} already processed; pass force=True / --force")
+        if all(p.exists() for p in outputs):
+            raise FileExistsError(f"{out_dir} already processed; pass force=True / --force")
+        expected = json.loads(manifest_path.read_text(encoding="utf-8"))
     missing = set(spec.sources()) - set(raw)
     if missing:
         raise KeyError(f"raw data for {name} lacks roles {sorted(missing)}; re-run download")
-    out_dir.mkdir(parents=True, exist_ok=True)
-
     val_raw = to_frame(raw["val"]) if spec.val is not None else None
     train, test, val, stats = filter_frames(
         to_frame(raw["train"]), to_frame(raw["test"]), len(spec.label_names), val_raw
@@ -346,11 +353,21 @@ def preprocess_dataset(
     subset = sample_attack_subset(test, data_cfg.attack_subset_size, data_cfg.split_seed)
 
     frames = {"train": train, "val": val, "test": test}
+    everything = frames | {"attack_subset": subset}
+    if expected is not None:
+        got = {k: fingerprint(v) for k, v in everything.items()}
+        drift = sorted(k for k, h in expected.get("sha256", {}).items() if got.get(k) != h)
+        if drift:
+            raise ValueError(
+                f"{name}: rebuilt splits {drift} differ from {manifest_path} (upstream data "
+                "changed?); results were computed on the committed splits. Pass --force to "
+                "replace them anyway."
+            )
+
+    out_dir.mkdir(parents=True, exist_ok=True)
     for role, df in frames.items():
         df.to_parquet(out_dir / f"{role}.parquet", index=False)
     subset.to_csv(out_dir / "attack_subset.csv", index=False)
-
-    everything = frames | {"attack_subset": subset}
     manifest: dict[str, Any] = {
         "manifest_version": MANIFEST_VERSION,
         "dataset": name,
@@ -365,6 +382,8 @@ def preprocess_dataset(
         },
         "sha256": {k: fingerprint(v) for k, v in everything.items()},
     }
+    if expected is not None:
+        return expected  # verified: the committed manifest stays byte-identical
     save_json(manifest, manifest_path, overwrite=True)
     return manifest
 

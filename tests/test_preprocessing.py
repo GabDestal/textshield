@@ -164,6 +164,32 @@ def test_preprocess_carves_val_when_no_official_val(tmp_path: Path) -> None:
     assert m2["sha256"] == m["sha256"]  # rerun is byte-identical
 
 
+def test_preprocess_fresh_clone_verifies_committed_manifest(tmp_path: Path) -> None:
+    # A fresh clone has the committed manifest.json but not the git-ignored outputs.
+    raw = {"train": _raw("train", 400, 4), "test": _raw("test", 80, 4)}
+    cfg = dataclasses.replace(DATA_CFG, attack_subset_size=30, val_fraction=0.25)
+    out = tmp_path / "ag_news"
+    preprocess_dataset("ag_news", raw, cfg, out)
+    manifest_bytes = (out / "manifest.json").read_bytes()
+    outputs = ["train.parquet", "val.parquet", "test.parquet", "attack_subset.csv"]
+
+    for f in outputs:
+        (out / f).unlink()
+    m = preprocess_dataset("ag_news", raw, cfg, out)  # no --force needed
+    assert all((out / f).exists() for f in outputs)
+    assert (out / "manifest.json").read_bytes() == manifest_bytes  # left untouched
+    assert m["sizes"]["attack_subset"] == 30
+
+    tampered = json.loads(manifest_bytes)
+    tampered["sha256"]["test"] = "0" * 64
+    (out / "manifest.json").write_text(json.dumps(tampered), encoding="utf-8")
+    for f in outputs:
+        (out / f).unlink()
+    with pytest.raises(ValueError, match="test"):
+        preprocess_dataset("ag_news", raw, cfg, out)
+    assert not any((out / f).exists() for f in outputs)  # nothing written on drift
+
+
 def test_preprocess_uses_official_val_for_sst2(tmp_path: Path) -> None:
     spec = DATASET_SPECS["sst2"]
     assert spec.val is not None and spec.test.hf_path == "SetFit/sst2"
