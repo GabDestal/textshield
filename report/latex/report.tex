@@ -1,0 +1,556 @@
+% TextShield report. Build: see report/latex/README.md.
+% Every number comes from report/numbers.md unless a different results file is named next to it.
+\documentclass[11pt]{article}
+\usepackage[final]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{amsmath}
+\usepackage{xspace}
+
+\graphicspath{{../figures/}}
+\newcommand{\pp}{\,pp\xspace}
+\newcommand{\sig}{$^{*}$\xspace}
+\newcommand{\ci}[2]{\,[#1,\,#2]}
+\newcommand{\unk}{\texttt{<unk>}\xspace}
+
+\title{TextShield: Raw Attack Success Overstates the Fragility of Sentiment
+Classifiers, and Adversarial Training Buys Little}
+
+\author{Gabriel Destal \\
+  CentraleSupélec \\
+  NLP final project (Option 10: adversarial robustness) \\
+  \texttt{github.com/GabDestal/textshield}}
+
+\begin{document}
+\maketitle
+
+% ===================================================================== abstract
+\begin{abstract}
+Text classifiers that are accurate on clean data can be flipped by edits a human barely
+notices. We measure how badly, and whether common defenses help, on SST-2 binary sentiment.
+Four models of increasing capacity and pretraining (TF-IDF with logistic regression, a BiLSTM,
+DistilBERT, RoBERTa-base) face four attacks at character, word and sentence level, and two
+of them are retrained with three defenses, always over three seeds. Pretraining roughly halves
+the success rate of natural paraphrase attacks (25.1\% and 24.2\% for the non-pretrained models
+against 13.5\% and 13.6\%), yet TextFooler still succeeds on 92--97\% of attacked examples for
+every model. Manually validating 100 successful attacks shows that 14 of 34 TextFooler
+successes do not keep the gold label, so raw attack success overstates attack strength; we
+therefore report a \emph{valid} attack success rate next to the raw one. Adversarial training
+on 10\% extra examples improves DistilBERT's accuracy under TextFooler by 3.4\pp and under PWWS
+by 4.9\pp at no significant clean cost, but lowers it by 3.2\pp under back-translation.
+Robustness to natural variation and to worst-case search are different properties, and
+neither comes cheaply.
+\end{abstract}
+
+% ===================================================================== 1 introduction
+\section{Introduction}
+Sentiment, spam, phishing and content-moderation classifiers are often deployed where the
+author of the input has a reason to fool them. A model that reaches 92\% accuracy on a
+benchmark tells us little about what happens when the input is chosen by an adversary: a typo,
+a synonym or a paraphrase may be enough to flip the decision while a human reader still sees
+the same text \citep{szegedy2014intriguing,jia2017adversarial}.
+
+Robustness evaluations in NLP often report a single attack and its raw attack success rate
+(ASR). Two problems follow. First, attacks operate at different granularities, and a model can
+be robust at one level and fragile at another. Second, an ``adversarial example'' only shows a
+model error if its true label is unchanged; word substitution attacks frequently change the
+meaning \citep{morris2020reevaluating}, in which case the model's new prediction may be
+correct. This project addresses both, with three research questions:
+
+\begin{itemize}
+\itemsep0em
+\item[\textbf{RQ1}] How does robustness vary with model type (capacity, pretraining) and attack
+granularity (character, word, sentence)?
+\item[\textbf{RQ2}] How many ``successful'' attacks actually preserve the label?
+\item[\textbf{RQ3}] Which defenses help, against which attacks, and at what clean-accuracy cost?
+\end{itemize}
+
+\noindent\textbf{Contributions.} (1)~A robustness benchmark of four models against four attacks
+on a fixed 500-sentence subset, three seeds each. (2)~A \emph{valid ASR}, obtained by
+multiplying raw ASR by a label-preservation rate measured on 100 manually labelled successful
+attacks, and a back-translation attack whose similarity threshold is calibrated on 100 labelled
+candidates. (3)~A comparison of adversarial training at three ratios, EDA and back-translation
+augmentation for two architectures, with Holm-corrected paired-bootstrap tests, plus an
+error analysis of what the defenses change. (4)~A reproducible pipeline (seeds, hashed data
+splits, every reported number traceable to a results file) and an interactive demo with the
+published checkpoints.
+
+% ===================================================================== 2 related work
+\section{Related Work}
+\textbf{Adversarial examples.} \citet{szegedy2014intriguing} showed that imperceptible
+perturbations fool image classifiers, and \citet{goodfellow2015explaining} explained them by
+local linearity and proposed adversarial training, i.e.\ training on perturbed inputs. In NLP,
+\citet{jia2017adversarial} fooled reading-comprehension systems with distracting sentences.
+Inputs are discrete, so perturbations are edits rather than small vectors, and the question of
+whether an edit preserves meaning becomes central. Our adversarial training follows the
+data-level variant of \citet{goodfellow2015explaining}.
+
+\textbf{Attacks by granularity.} At character level, HotFlip \citep{ebrahimi2018hotflip} uses
+gradients to choose character flips and DeepWordBug \citep{gao2018deepwordbug} applies
+swaps, insertions and deletions to the most important words in a black-box setting. At word
+level, \citet{alzantot2018generating} search synonym substitutions with a genetic algorithm,
+PWWS \citep{ren2019pwws} ranks WordNet \citep{miller1995wordnet} synonyms by saliency, and
+TextFooler \citep{jin2020textfooler} replaces important words with counter-fitted embedding
+neighbours \citep{mrksic2016counterfitting} under part-of-speech and sentence-encoder
+constraints. At sentence level, SCPN \citep{iyyer2018scpn} generates syntactically controlled
+paraphrases and SEARs \citep{ribeiro2018sears} derives rules from back-translation paraphrases.
+We use DeepWordBug, TextFooler and PWWS through TextAttack, and our own back-translation attack,
+which is closest to SEARs.
+
+\textbf{Validity of adversarial examples.} \citet{morris2020reevaluating} found that many
+successful word substitutions are not semantics-preserving or are ungrammatical when judged by
+humans, and that tightening constraints sharply lowers attack success. TextAttack \citep{morris2020textattack} unifies attack recipes, which
+makes these constraints explicit and comparable. These findings motivate our valid ASR: we
+measure label preservation by hand instead of assuming it.
+
+\textbf{Defenses and pretrained models.} Data augmentation with EDA \citep{wei2019eda} or
+back-translation \citep{sennrich2016backtranslation} exposes a model to surface variation.
+\citet{pruthi2019combating} defend against misspellings with a word-recognition front end,
+\citet{jia2019certified} certify robustness to word substitutions with interval bound
+propagation, and FreeLB \citep{zhu2020freelb} applies adversarial training in embedding
+space. \citet{hendrycks2020pretrained} show that pretrained transformers generalise better
+under natural distribution shift. Our results separate this \emph{natural} robustness, which
+pretraining improves, from \emph{worst-case} robustness, which it barely does.
+
+% ===================================================================== 3 methodology
+\section{Methodology}
+Everything below is configured in \texttt{configs/*.yaml}; the README's ``Reproducing the
+report'' table maps every table and figure to its command and results file.
+
+\subsection{Data}
+We use SST-2 \citep{socher2013recursive} as distributed by GLUE \citep{wang2019glue}
+(Table~\ref{tab:splits}). GLUE's training split contains every labelled \emph{phrase} of the
+treebank's parse trees, whereas validation and test hold whole sentences: in a random sample
+of 1,000 training texts, 89.4\% occur inside another training text
+(\texttt{notebooks/exploration.ipynb}). A first version of our splits carved validation out of
+this phrase-level training set; validation accuracy then exceeded test accuracy by about
+10\pp and model selection favoured memorisation (the logistic-regression $C$ at the edge of
+the grid, a BiLSTM that never stopped early; archived in \texttt{results/\_archive/}). The
+final splits use GLUE validation for selection only and the labelled sentence-level test set
+(\texttt{SetFit/sst2}) for every reported number. Preprocessing drops 371 duplicate training
+texts and the one training text that appears verbatim in the test set, applies Unicode
+normalisation, repairs HTML entities and maps PTB bracket tokens back to brackets. Case,
+negations and stop-words are kept: they carry sentiment, and lowercasing is left to each
+model's tokenizer. Split hashes are recorded and checked on every rebuild.
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+Split & Size & Pos.\ \% & Use \\
+\midrule
+Train (GLUE phrases) & 66,977 & 55.7 & training \\
+Val (GLUE) & 872 & 50.9 & selection only \\
+Test (SetFit) & 1,821 & 49.9 & all reported results \\
+Attack subset & 500 & 51.8 & fixed test sample \\
+\bottomrule
+\end{tabular}
+\caption{SST-2 splits after cleaning and leakage removal.}
+\label{tab:splits}
+\end{table}
+
+\subsection{Models}
+\textbf{TF-IDF + LR}: word 1--2-grams (50,000 features, sublinear TF), logistic regression with
+$C = 10$ chosen on validation from $\{0.01,\dots,100\}$. \textbf{BiLSTM}: one bidirectional
+layer, 128-dimensional embeddings trained from scratch, hidden size 128, vocabulary from
+training data only (minimum frequency 2), 10 epochs at learning rate $10^{-3}$.
+\textbf{DistilBERT} \citep{sanh2019distilbert} and \textbf{RoBERTa-base}
+\citep{liu2019roberta}: 3 epochs, learning rate $2\cdot10^{-5}$, batch 32, warm-up 10\%,
+weight decay 0.01, fp16 on a T4 GPU. The neural models share one loop: AdamW with a linear
+schedule, gradient clipping at 1.0, two validation evaluations per epoch and early stopping
+with patience 6 on validation accuracy. Inputs are truncated at 128 tokens. All models use seeds 42, 43 and 44.
+
+\subsection{Attacks}
+DeepWordBug \citep{gao2018deepwordbug}, TextFooler \citep{jin2020textfooler} and PWWS
+\citep{ren2019pwws} run through TextAttack 0.3.11 with their default constraints and a budget of
+2,000 queries per example, on the same 500 test sentences for every model and seed. Examples
+misclassified before the attack are skipped; ASR is the share of successes among attacked
+examples.
+
+\textbf{Back-translation attack.} Each sentence is translated to French or German and back with
+OPUS-MT (beam 6, three returns), giving a model-independent pool of
+6,728 candidates, 13.5 per sentence on average (\texttt{robustness\_runs.csv}). The attack
+succeeds if any candidate flips the prediction while its cosine similarity to the original,
+with \texttt{all-mpnet-base-v2} \citep{reimers2019sentencebert}, is at least $\tau$. Because
+sentence-embedding similarity is a weak proxy for label preservation (Section~\ref{sec:qual}),
+$\tau$ was calibrated by hand with a rule fixed in the configuration before labelling: label 20
+random candidates in each similarity bin from 0.70 to 1.0, without model predictions, and choose
+the smallest $\tau$ above which at least 90\% of candidates keep their label. Every bin passed
+(18/20 to 20/20), so $\tau = 0.70$, the lowest calibrated edge. We also report ASR over
+$\tau \in [0.70, 0.95]$.
+
+\textbf{Labelling and valid ASR.} The labelling sheet holds these 100 back-translation
+candidates and 100 successful seed-42 attacks (25 per model, 8 or 9 per model and attack),
+shuffled, with model predictions and sources hidden. Each row records whether a reader would
+still assign the gold label (\emph{yes}, \emph{no}, \emph{unsure}, the last counted as not
+preserved) and the main error type. Labels are LLM pre-annotations, reviewed and corrected by
+the author. For each TextAttack attack, \emph{valid ASR} $=$ ASR $\times$ the attack's
+label-preservation rate, pooled over models: an estimate of the share of attacked examples
+flipped \emph{without} changing the true label.
+
+\subsection{Defenses}
+Defenses draw on one pool of 12,000 training phrases with at least 8 words. \textbf{Adversarial
+training (AT)}: DeepWordBug and TextFooler attack the clean model of the same seed on these
+phrases until each has 3,349 successes, giving 6,698 examples (10\% of the training set)
+labelled with their source phrase's gold label. AT-2.5 and AT-5 use nested prefixes of the
+same set, so the ratio ablation changes only the amount. \textbf{EDA-10} \citep{wei2019eda}
+adds one EDA copy per phrase (10\% of words changed) and \textbf{BT-10} one back-translated
+copy, on the same source phrases. Every defended model is retrained from scratch with the
+clean model's hyperparameters, for DistilBERT and the BiLSTM, three seeds each, then attacked
+anew by all four attacks.
+
+\subsection{Statistics}
+For each comparison we average per-example correctness over the three seeds and compute a
+paired bootstrap \citep{efron1993bootstrap} with 10,000 resamples: a 95\% percentile interval
+for the difference and a two-sided $p$-value. $p$-values are Holm-corrected
+\citep{holm1979simple} across the 50 defense comparisons (5 defenses $\times$ 2 models
+$\times$ clean plus 4 attacks) and, separately, across the 15 capacity comparisons. As a
+consistency check, a McNemar test \citep{dietterich1998approximate} per seed reports in how
+many of the three seeds the difference is significant ($k/3$), following the advice of
+\citet{dror2018hitchhiker} to make the test match the paired design.
+
+% ===================================================================== 4 experiments
+\section{Experiments}
+
+\subsection{Clean accuracy}
+Pretraining drives clean accuracy (Table~\ref{tab:clean}). DistilBERT is 8.6\pp\ci{+7.2}{+10.1}
+above the BiLSTM and RoBERTa 3.6\pp\ci{+2.6}{+4.6} above DistilBERT (both significant in
+3/3 seeds), while the two non-pretrained models are statistically tied
+(+1.2\pp\ci{$-$0.3}{+2.8}). DistilBERT is insensitive to the learning rate: $2\cdot10^{-5}$
+and $5\cdot10^{-5}$ reach the same validation accuracy (91.06\%) and $3\cdot10^{-5}$ is
+0.11\pp lower (DistilBERT tuning grid in \texttt{results/}).
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Model & Params & Accuracy & Macro-F1 \\
+\midrule
+TF-IDF + LR & 0.05\,M & 82.10 $\pm$ 0.00 & 82.07 \\
+BiLSTM & 1.98\,M & 83.31 $\pm$ 0.76 & 83.30 \\
+DistilBERT & 66.96\,M & 91.95 $\pm$ 0.45 & 91.94 \\
+RoBERTa-base & 124.65\,M & 95.53 $\pm$ 0.50 & 95.53 \\
+\bottomrule
+\end{tabular}
+\caption{Clean test accuracy and macro-F1 (\%, $n = 1{,}821$), mean $\pm$ std over 3 seeds.}
+\label{tab:clean}
+\end{table}
+
+\subsection{Robustness across models and attack granularity (RQ1)}
+\textbf{Worst-case word attacks break every model.} TextFooler leaves 2.6--7.5\% accuracy on the
+attack subset and succeeds on 92.1--96.8\% of attacked examples for every model
+(Table~\ref{tab:robust}, Figure~\ref{fig:robust}). Pretraining helps somewhat against
+word-level attacks: PWWS ASR falls from 91.4\% (BiLSTM) to 86.6\% (DistilBERT) and 81.8\%
+(RoBERTa), and accuracy under PWWS rises by 5.3\pp\ci{+3.0}{+7.7} from BiLSTM to DistilBERT and
+by 4.9\pp\ci{+2.7}{+7.2} from DistilBERT to RoBERTa (both Holm-significant). Against
+TextFooler, only RoBERTa improves significantly on DistilBERT (+2.9\pp\ci{+1.5}{+4.4}).
+
+\textbf{Character-level attacks gain nothing from pretraining.} DeepWordBug's ASR is 75.5\%
+on the BiLSTM but 81.6\% on DistilBERT and 84.4\% on RoBERTa; the larger models' accuracy
+under attack is 3.2 and 2.1\pp \emph{lower} than the next smaller model's (not significant
+after Holm).
+
+\textbf{Against natural paraphrases, pretraining halves ASR.} At $\tau = 0.70$, back-translation
+succeeds on 25.1\% (TF-IDF) and 24.2\% (BiLSTM) of attacked examples but on 13.5\% (DistilBERT)
+and 13.6\% (RoBERTa); DistilBERT's accuracy under this attack is 17.6\pp\ci{+14.4}{+20.9}
+above the BiLSTM's. The ordering holds at every threshold (Figure~\ref{fig:tau}): at
+$\tau = 0.95$ the ASRs are 8.3, 9.5, 2.4 and 3.5\%.
+
+\textbf{Valid ASR changes the scale, not the ranking.} With 58.8\% of TextFooler and 78.8\%
+of PWWS successes keeping their label (Section~\ref{sec:error}), valid ASR is 54.2--57.0\% for
+TextFooler and 64.5--72.3\% for PWWS, against raw values above 80\%
+(Figure~\ref{fig:validasr}). DeepWordBug preserved the label in all 33 labelled cases, so its
+valid and raw ASR coincide and it becomes the most \emph{validly} successful attack.
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & DWB & TF & PWWS & BT \\
+\midrule
+TF-IDF + LR & 80.9 / 80.9 & 96.8 / 57.0 & 91.7 / 72.3 & 25.1 / -- \\
+BiLSTM & 75.5 / 75.5 & 96.5 / 56.8 & 91.4 / 72.0 & 24.2 / -- \\
+DistilBERT & 81.6 / 81.6 & 94.9 / 55.9 & 86.6 / 68.2 & 13.5 / -- \\
+RoBERTa & 84.4 / 84.4 & 92.1 / 54.2 & 81.8 / 64.5 & 13.6 / -- \\
+\midrule
+Label kept & 33/33 & 20/34 & 26/33 & 95/100$^{\dagger}$ \\
+\bottomrule
+\end{tabular}
+\caption{Raw ASR / valid ASR (\%, mean over 3 seeds, 500 sentences, 2,000 queries).
+DWB = DeepWordBug, TF = TextFooler, BT = back-translation ($\tau = 0.70$). $^{\dagger}$BT
+candidates used to calibrate $\tau$, not successful attacks, so BT has no valid ASR.}
+\label{tab:robust}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{fig1_robustness_table.png}
+\caption{Accuracy (\%) on the 500-sentence attack subset, before and under each attack
+(mean over 3 seeds). Pretraining improves paraphrase robustness but not character-level
+robustness.}
+\label{fig:robust}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.78\textwidth]{fig2_valid_asr.png}
+\caption{Raw ASR (outline) and valid ASR (filled) by model and attack. A third of word-level
+``successes'' do not keep the gold label.}
+\label{fig:validasr}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.84\textwidth]{fig4_tau_curve.png}
+\caption{Back-translation ASR against the similarity threshold $\tau$ (mean over 3 seeds), and
+the manual calibration: share of candidates keeping their label per similarity bin.}
+\label{fig:tau}
+\end{figure*}
+
+\subsection{Defenses (RQ3)}
+Ten of the 50 defense comparisons are significant after Holm correction
+(Figure~\ref{fig:delta}). \textbf{Adversarial training helps DistilBERT against word-level
+attacks}: AT-10 improves accuracy under TextFooler by 3.4\pp\ci{+2.0}{+4.9} and under PWWS by
+4.9\pp\ci{+2.9}{+6.9} (both significant in 3/3 seeds), while clean accuracy changes by only
+$-$0.5\pp\ci{$-$1.2}{+0.3}. The gain is attack-specific: under DeepWordBug, which produced
+half of the AT examples, the change is +2.5\pp\ci{$-$0.7}{+5.7} (not significant), and under
+back-translation AT-10 \emph{loses} 3.2\pp\ci{$-$5.1}{$-$1.3}. In valid-ASR terms, the
+TextFooler gain moves valid ASR from 55.9\% to 53.6\%. \textbf{Augmentation gives no gain}:
+EDA-10 and BT-10 change no metric significantly except DeepWordBug, where they cost DistilBERT
+3.8\pp\ci{$-$5.2}{$-$2.4} and 3.9\pp\ci{$-$5.5}{$-$2.3}. \textbf{The BiLSTM gains nothing
+significant} from any defense.
+
+\textbf{Ratio ablation.} For DistilBERT, gains rise from AT-2.5 to AT-5 and then mostly
+plateau (Figure~\ref{fig:ratio}): TextFooler +1.4, +2.7\sig, +3.4\sig\pp; PWWS +2.6\sig,
++4.5\sig, +4.9\sig\pp, where \sig marks Holm significance.
+
+\subsection{Capacity and pretraining (RQ1, RQ3)}
+The same AT recipe costs the BiLSTM clean accuracy but not DistilBERT: $-$0.9, $-$1.9\sig and
+$-$2.4\sig\pp\ for the BiLSTM (1.98\,M parameters) at 2.5, 5 and 10\%, against at most
+$-$0.5\pp (not significant) for DistilBERT (66.96\,M). Section~\ref{sec:insights} tests
+whether capacity explains this.
+
+\textbf{Ablations.} The study covers four: (1)~attack granularity, character vs word vs
+sentence (\S4.2); (2)~adversarial-example ratio, 2.5 / 5 / 10\% (\S4.3); (3)~defense type,
+AT vs EDA vs back-translation augmentation on the same source phrases (\S4.3); and
+(4)~model capacity and pretraining, from TF-IDF to RoBERTa and BiLSTM vs DistilBERT under one
+defense recipe (\S4.2, \S4.4).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig6_defense_delta.png}
+\caption{Defended minus clean accuracy (pp) with 95\% paired-bootstrap CIs over 3 seeds;
+filled markers are significant after Holm correction over 50 comparisons.}
+\label{fig:delta}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig3_at_ratio_curve.png}
+\caption{Accuracy change against the adversarial-training ratio (2.5, 5, 10\%), with 95\% CIs.
+Ringed points are Holm-significant.}
+\label{fig:ratio}
+\end{figure*}
+
+% ===================================================================== 5 error analysis
+\section{Error Analysis}
+\label{sec:error}
+
+\subsection{Quantitative: what successful attacks do}
+\textbf{Label preservation (RQ2).} Of the 100 labelled successful attacks, 79 keep the gold
+label. The rate depends on the attack: DeepWordBug 33/33, PWWS 26/33 and TextFooler 20/34
+(10 changed, 4 unsure). It also depends on the model: 22/25 for the BiLSTM, 20/25 for
+TF-IDF and DistilBERT, 17/25 for RoBERTa, whose TextFooler successes keep the label in only
+3 of 9 cases. On the back-translation candidates, 95 of 100 keep their label, with the
+five failures spread over the similarity bins rather than concentrated at low similarity.
+
+\textbf{Error types.} Figure~\ref{fig:errtypes} breaks the attacks down by main error type.
+DeepWordBug's edits are all typos (33/33). The word-level attacks split between synonym swaps
+(TextFooler 15, PWWS 16) and semantic drift, where the substitute is not a synonym in context
+(14 and 13); antonym-like negation flips account for 4 and 2, named-entity changes for 1 each.
+Back-translation candidates are mostly paraphrases (92), with 3 drifts, 2 negation changes,
+2 unchanged outputs and 1 named-entity change.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{fig5_error_types.png}
+\caption{Main error type of the 100 labelled successful attacks (seed 42) and of the 100
+back-translation candidates labelled for $\tau$ calibration.}
+\label{fig:errtypes}
+\end{figure*}
+
+\textbf{What adversarial training changes.} Counting, over examples and seeds, those the
+defended model gets right and the clean model wrong (\emph{fixed}) and the reverse
+(\emph{broken}) shows that defenses reshuffle more than they repair. For DistilBERT AT-10,
+PWWS fixes 114 and breaks 40 and TextFooler fixes 63 and breaks 12, but back-translation fixes
+52 and breaks 100 and the clean test set fixes 158 and breaks 184. Under DeepWordBug,
+22.7\% of outcomes change (189 fixed, 152 broken), and 30.2\% for the BiLSTM AT-10 (235 and
+218): large churn for a small net effect.
+
+AT also makes successful attacks more expensive for DistilBERT but not for the BiLSTM.
+Against DistilBERT AT-10, TextFooler needs 99.7 queries instead of 76.8 and perturbs 19.2\%
+of words instead of 15.3\%, at lower similarity (0.793 vs 0.827); DeepWordBug perturbs 20.7\%
+instead of 15.7\%. For the BiLSTM AT-10, TextFooler's cost barely moves (70.9 to 74.6
+queries).
+
+\textbf{Transfer.} Replaying the clean model's successful adversarial examples shows that AT
+closes the holes it was trained on. Adversarial examples from a clean BiLSTM fool another
+clean BiLSTM (other seed) in 40.8--43.6\% of cases for the TextAttack attacks, but the BiLSTM
+AT-10 in only 20.6--29.4\%. Against DistilBERT, the control rate of 60.9--66.4\% falls to
+29.6--46.2\% for AT-10 (seed 42 only: the other defended DistilBERT checkpoints were not
+available for this replay). Yet a fresh TextFooler attack still succeeds on 91.1\%
+(DistilBERT AT-10) and 95.5\% (BiLSTM AT-10) of attacked examples: static AT removes the
+clean model's adversarial examples, and the adaptive attack finds new ones.
+
+\textbf{Label noise in the AT data.} AT examples inherit their source's gold label. With the
+TextFooler preservation rate of 20/34, about 1,379 of the 6,698 examples in each pool (20.6\%)
+are expected to carry a wrong label.
+
+\subsection{Qualitative: failure modes}
+\label{sec:qual}
+Table~\ref{tab:examples} shows one labelled example per failure mode.
+
+\begin{table*}[t]
+\centering\small
+\begin{tabular}{@{}llp{6.0cm}p{4.4cm}@{}}
+\toprule
+ID & Attack / model & Change (gold label; label kept?) & Failure mode \\
+\midrule
+L130 & TextFooler / TF-IDF & \emph{\dots nettelbeck \textbf{beautifully}$\rightarrow$\textbf{terribly}
+orchestrates the transformation \dots} (pos.; no; sim.\ 0.98) & Counter-fitted neighbours
+include antonyms: the ``attack'' is a label flip. \\
+L199 & PWWS / BiLSTM & \emph{\dots but they \textbf{fall short}$\rightarrow$\textbf{shine suddenly}
+of being interesting} (neg.; no; 0.95) & The same at phrase level: the gold label no longer
+fits. \\
+L073 & TextFooler / DistilBERT & \emph{\textbf{like}$\rightarrow$\textbf{adore} a
+south-of-the-border melrose place} (neg.; no; 0.82) & Word-sense error: ``like'' is a
+comparison, the substitute fits the verb sense (labelled semantic drift). \\
+L081 & PWWS / RoBERTa & \emph{almost everything else is \textbf{wan}$\rightarrow$\textbf{WAN}}
+(neg.; yes; 1.00) & Casing alone fools RoBERTa; a reader sees the same word. \\
+L063 & DeepWordBug / DistilBERT & \emph{\textbf{witty}$\rightarrow$\textbf{itty},
+\textbf{touching}$\rightarrow$\textbf{txuching} and well paced} (pos.; yes; 0.22) & Typos
+fragment words into rare subwords; cosine similarity is very low although the label is kept. \\
+L036 & Back-translation & \emph{\dots you can't bring yourself to \textbf{dislike} it}
+$\rightarrow$ \emph{\dots you can't get yourself to \textbf{like} it} (neg.; yes; 0.97) & The
+clause's meaning reverses yet similarity is 0.97: sentence embeddings miss polarity. \\
+L035 & TextFooler / TF-IDF & \emph{\dots's script is a \textbf{gem}$\rightarrow$\textbf{mgm}}
+(pos.; no; 0.65) & Semantic drift: the only sentiment word becomes an unrelated token. \\
+\bottomrule
+\end{tabular}
+\caption{Labelled examples (seed 42) from \texttt{results/labelling/sst2\_seed42/}: original
+$\rightarrow$ adversarial, gold label, whether a reader keeps it, cosine similarity. Texts detokenised and shortened.}
+\label{tab:examples}
+\end{table*}
+
+Three patterns stand out. First, the clearest TextFooler failures (L130, L199) are
+substitutions of antonyms that counter-fitted embeddings place among near neighbours, at very
+high sentence similarity (0.98, 0.95): the encoder constraint does not catch them. Second, the
+similarity score is not a label check in either direction: L063 keeps its label at 0.22 and
+L036 reverses a clause at 0.97. We therefore calibrated $\tau$ by hand rather than trusting the
+score. Third, some successes expose genuine brittleness that a human would never share: a
+change of case (L081) or two typos (L063) flip a 125\,M- or 67\,M-parameter model.
+
+\subsection{Failure modes and insights}
+\label{sec:insights}
+\textbf{Raw ASR overstates attacks.} About 40\% of TextFooler's successes (14/34) and 21\% of
+PWWS's (7/33) are not valid, most of them antonym-like swaps or drifts. Robustness claims based
+on raw word-level ASR are therefore pessimistic by a large margin, and the ranking of attacks
+changes: DeepWordBug, the ``weakest'' word-level competitor by raw ASR, is the most validly
+successful.
+
+\textbf{RoBERTa's extra robustness is partly an artefact.} RoBERTa has the lowest raw
+TextFooler ASR, but its successful TextFooler attacks need more queries (92.3 vs 76.8 for
+DistilBERT) and more edits (17.6\% vs 15.3\% of words), at lower similarity (0.793 vs 0.827),
+and they keep the label in only 3 of 9 labelled cases: the attack succeeds partly by changing
+the meaning.
+
+\textbf{H1: typos become \unk for the BiLSTM, but this does not explain its gap.} For the
+BiLSTM, 94.4\% of the words DeepWordBug perturbs in successful attacks map to \unk (91.1\%
+after AT-10). AT-10 grows the vocabulary from 13,388 to 14,400 words but still leaves 80.1\%
+of its own training-pool typos unknown, which explains why AT barely helps it. DistilBERT never
+produces an unknown token; it fragments a perturbed word into 2.83 subwords instead of 1.34.
+The hypothesis that \unk explains the BiLSTM's weakness is not supported, however: against
+DeepWordBug the BiLSTM is actually 3.2\pp \emph{more} accurate than DistilBERT (not
+significant), the significant gaps between the two are at word level (PWWS), where only
+19.8--23.1\% of the BiLSTM's substitutes are \unk, and DistilBERT's own AT gain against
+DeepWordBug is not significant either.
+
+\textbf{H2: capacity is inconclusive.} AT costs the 1.98\,M-parameter BiLSTM up to 2.4\pp of
+clean accuracy and the 67\,M-parameter DistilBERT at most 0.5\pp, which fits a capacity
+explanation. But with two architectures, size cannot be separated from pretraining, and the
+training loss at the selected checkpoint shows no sign that the BiLSTM underfits the enlarged
+data (defended-to-clean ratio 1.08, 1.07, 0.92). The 20.6\% of probably mislabelled AT
+examples is a competing explanation: a smaller model that cannot memorise noisy labels may pay
+for them on clean data.
+
+\textbf{How to do better.} Filter adversarial and augmented examples with a label-preservation
+check (an NLI model or human review) before training; tighten word-level attack constraints so
+that antonyms are excluded; and put a typo-robust front end \citep{pruthi2019combating} before
+word-vocabulary models, since more vocabulary alone does not cover character edits.
+
+% ===================================================================== 6 discussion
+\section{Discussion}
+\textbf{Natural and worst-case robustness are different properties.} Pretraining buys the
+first: back-translation ASR halves from about 25\% to about 13.5\% and accuracy under
+paraphrase rises by 17.6\pp from BiLSTM to DistilBERT, in line with
+\citet{hendrycks2020pretrained}. It barely buys the second: TextFooler succeeds on more than
+92\% of attacked examples for every model, and character-level attacks are not harder for
+pretrained models at all.
+
+\textbf{Defenses are attack-specific and can backfire.} Adversarial training on DeepWordBug and
+TextFooler examples helps DistilBERT against TextFooler and PWWS, yet not against DeepWordBug,
+and it costs 3.2\pp against paraphrases. Augmentation, which a practitioner might add ``to be
+safe'', costs DistilBERT about 4\pp under typos. A defense must be evaluated against attacks it
+was not trained on, and adaptively, since replaying old adversarial examples
+overstates its effect.
+
+\textbf{Evaluation choices change conclusions.} Three choices in this project initially gave
+misleading numbers: a phrase-level validation split inflated validation accuracy by about
+10\pp; raw ASR overstated TextFooler by about 40\%; and a similarity threshold assumed to ensure
+label preservation was blind to polarity. Each was caught by checking against held-out
+sentences or human labels and corrected; we report the corrected versions.
+
+\textbf{Limitations.} One dataset of short, single-sentence movie reviews. One annotator,
+working from LLM pre-annotations; about 33 labels per attack, pooled over models, so valid ASR
+is an estimate with wide uncertainty. Three seeds. Attack hyperparameters at library defaults.
+The back-translation attack is weak and non-adaptive (13.5 candidates per sentence, 12.9
+queries on average), so its ASR is not comparable to TextAttack's 2,000-query search.
+
+\textbf{Ethics.} Attack code can help evade spam or moderation filters. Everything used here
+is public (TextAttack, published recipes) and the work is evaluation-oriented: it shows that
+clean accuracy should not be trusted as a measure of deployment safety and that robustness must
+be reported alongside it. Labels were produced from LLM pre-annotations reviewed and corrected
+by the author, which we disclose because annotator judgment is part of the evidence.
+
+% ===================================================================== 7 conclusion
+\section{Conclusion and Future Work}
+\textbf{RQ1:} pretraining improves robustness to natural paraphrases and somewhat to word-level
+attacks, but not to character-level edits, and worst-case word attacks break every model.
+\textbf{RQ2:} only 79 of 100 successful attacks keep the gold label, and 20 of 34 for
+TextFooler, so valid ASR is the more honest metric. \textbf{RQ3:} adversarial training gives
+DistilBERT small, significant gains against word-level attacks at no clean cost but hurts
+under paraphrase; augmentation and every BiLSTM defense give no significant gain.
+
+Future work: a second dataset with longer texts (AG News); certified defenses (IBP); an NLI
+filter for label preservation in both evaluation and training data; adaptive adversarial
+training that regenerates examples against the current model; and several annotators with
+inter-annotator agreement.
+
+\section*{Use of AI assistants}
+Code, analyses and drafting were done with the help of an AI coding assistant (Claude Code);
+the author reviewed the work, checked every number against the results files and is
+responsible for the content. Manual labels started from LLM pre-annotations that the author
+reviewed and corrected.
+
+\bibliography{references}
+
+\end{document}
