@@ -53,6 +53,7 @@ named-entity change, semantic drift, label-preserving vs label-changing). Export
 - `src/analysis.py` — Phase 5: defenses error analysis, BiLSTM hypotheses, capacity ablation → `results/analysis/`
 - `src/report.py` — report figures (`report/figures/`) and `report/numbers.md` (every number + its source)
 - `src/inference.py` — load model, predict, used by `app.py`
+- `src/hub.py` — publish the demo checkpoints to the HF Hub (model cards from results); `src/demo.py` downloads them at pinned, checksummed commits
 - `app.py` — Streamlit demo (input → prediction → live attack → highlighted diff, confidence, latency, model size)
 
 ## Known pitfalls

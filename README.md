@@ -100,7 +100,7 @@ python -m src.training --config configs/distilbert_sst2_at10.yaml --seed 42 \
 ```
 Omit `--seed` to train all three seeds. Transformers were trained on a Kaggle T4
 (`notebooks/kaggle_train.ipynb`, `kaggle_defenses.ipynb`), the baselines on a laptop CPU.
-Checkpoints (`checkpoints/`, ~256 MB per DistilBERT) are not in the repository.
+Checkpoints (`checkpoints/`, ~256 MB per DistilBERT) are not in the repository; the two demo checkpoints are on the Hugging Face Hub (see *Demo*).
 
 ## Evaluation
 **Metrics:** clean accuracy and macro-F1 (test set); accuracy under attack, attack success rate
@@ -199,18 +199,24 @@ The demo compares clean DistilBERT with DistilBERT adversarially trained on 10% 
 - **Transfer:** each column also shows whether that model's adversarial text fools the other model.
 - **Example inputs:** taken from the attack subset, with their seed-42 batch outcomes noted in `configs/demo.yaml`.
 
-The demo needs the seed-42 checkpoints of both models (not in the repository):
-- `checkpoints/distilbert_sst2/42/`: the Kaggle training notebook's output, or
-  `python -m src.training --config configs/distilbert_sst2.yaml --seed 42` (GPU)
-- `checkpoints/distilbert_sst2_at10/42/`: the Kaggle defenses notebook v1 output, or the same
-  command with `configs/distilbert_sst2_at10.yaml` (needs the committed AT data in
-  `data/processed/sst2/defenses/`)
-
-Without them the app starts and shows, for each model, where its checkpoint is expected.
-
 ```bash
 streamlit run app.py
 ```
+No manual download: the two seed-42 checkpoints are published on the Hugging Face Hub, and
+the demo fetches them on first start (about 256 MB each, into the Hugging Face cache):
+
+| Model | Hub repository (model card) | Pinned commit | SHA-256 of the checkpoint files |
+|---|---|---|---|
+| DistilBERT (clean) | [GabDestal/textshield-distilbert-sst2](https://huggingface.co/GabDestal/textshield-distilbert-sst2) | `a582292` | `6cebe466…` |
+| DistilBERT AT-10 | [GabDestal/textshield-distilbert-sst2-at10](https://huggingface.co/GabDestal/textshield-distilbert-sst2-at10) | `c84cd79` | `e2751f4a…` |
+
+The commits and hashes are pinned in `configs/demo.yaml`. A download is loaded only if its
+SHA-256 equals the value every attack run of that model recorded
+(`results/attacks/<model>/*/42/run.json`), so the demo shows exactly the models the report's
+numbers come from; `tests/test_demo.py` checks that the pins match the results. A local
+`checkpoints/<model>/42/` folder takes precedence (a warning is shown if it differs from the
+published one). The sidebar shows where each model came from. To re-publish:
+`python -m src.hub publish` (settings in `configs/hub.yaml`; cards built from the results).
 
 Settings are in `configs/demo.yaml`: the models, input limits (60 words / 400 characters) and the attacks offered. Two environment variables override them:
 - `TEXTSHIELD_CHECKPOINT_ROOT`: another checkpoint folder.
@@ -228,28 +234,28 @@ The first TextFooler attack ever run downloads its word embeddings and sentence 
 Before recording the demo, run one TextFooler attack to warm up the server.
 
 ## Docker
-The image (about 5.8 GB, mostly TensorFlow for TextFooler's sentence encoder) holds code and configs only. Checkpoints are mounted at run time, and a named volume keeps the attack downloads between runs.
+The image (about 5.8 GB, mostly TensorFlow for TextFooler's sentence encoder) holds code and configs only. On first start it downloads the two checkpoints from the Hub (verified as above); the named volume keeps them and the attack downloads between runs.
 ```bash
 docker build -t textshield .
-docker run -p 8501:8501 -v "$(pwd)/checkpoints:/app/checkpoints:ro" -v textshield-cache:/home/app textshield
+docker run -p 8501:8501 -v textshield-cache:/home/app textshield
 ```
-On Windows, the checkpoint mount needs a Windows path:
-```powershell
+Then open http://localhost:8501 (first start: about a minute longer for the checkpoint download).
+
+To use local checkpoints instead, mount them; on Windows the mount needs a Windows path:
+```bash
+docker run -p 8501:8501 -v "$(pwd)/checkpoints:/app/checkpoints:ro" -v textshield-cache:/home/app textshield
 # PowerShell
 docker run -p 8501:8501 -v "${PWD}/checkpoints:/app/checkpoints:ro" -v textshield-cache:/home/app textshield
-```
-```bash
 # Git Bash: stop MSYS from rewriting /app/... into C:/Program Files/Git/app/...
 MSYS_NO_PATHCONV=1 docker run -p 8501:8501 -v "$(pwd -W)/checkpoints:/app/checkpoints:ro" -v textshield-cache:/home/app textshield
 ```
-Then open http://localhost:8501.
 
 ## Project Structure
 ```
 textshield/
 ├── data/{raw,processed,scripts}/
 ├── models/{baseline,advanced,utils}.py
-├── src/{preprocessing,training,attacks,backtranslation,defenses,evaluation,analysis,report,inference}.py
+├── src/{preprocessing,training,attacks,backtranslation,defenses,evaluation,analysis,report,inference,demo,hub}.py
 ├── notebooks/{exploration,analysis,kaggle_train,kaggle_attacks,kaggle_defenses,colab_train}.ipynb
 ├── configs/                  # base_sst2, 4 clean models, 10 defended, attacks, defenses, analysis
 ├── results/                  # per-run JSON/CSV, robustness table, defenses, labelling, analysis

@@ -23,7 +23,7 @@ import difflib
 import html
 import os
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -34,6 +34,8 @@ from models.utils import (
     AttackSuiteConfig,
     DemoConfig,
     DemoModelConfig,
+    HubCheckpoint,
+    checkpoint_sha256,
     count_parameters,
     dir_size_bytes,
     resolve_path,
@@ -43,6 +45,10 @@ from src.inference import TextClassifier
 from src.preprocessing import clean_text
 
 CHECKPOINT_ROOT_ENV = "TEXTSHIELD_CHECKPOINT_ROOT"
+# Files of a Hub model repo that are not part of the checkpoint (the model card).
+HUB_NON_CHECKPOINT_FILES = ("README.md", ".gitattributes")
+# Written by snapshot_download(local_dir=...) next to the files; not part of the checkpoint.
+DOWNLOAD_METADATA_DIR = ".cache/"
 BYTES_PER_MB = 1024**2
 
 
@@ -91,6 +97,98 @@ def checkpoint_dir(cfg: DemoConfig, model: DemoModelConfig) -> Path:
     """
     root = os.environ.get(CHECKPOINT_ROOT_ENV) or cfg.checkpoint_root
     return resolve_path(root) / model.experiment / str(model.seed)
+
+
+class ChecksumError(RuntimeError):
+    """A downloaded checkpoint is not the one the results were computed with."""
+
+
+@dataclass(frozen=True)
+class ResolvedCheckpoint:
+    """Where a demo model's checkpoint comes from.
+
+    Attributes:
+        directory: Folder to load (local checkpoint or Hub snapshot).
+        source: ``local``, ``hub`` or ``missing``.
+        verified: Whether the files hash to ``hub.sha256`` (None: no hub entry to compare).
+    """
+
+    directory: Path
+    source: str
+    verified: bool | None
+
+
+def hub_download_dir(hub: HubCheckpoint, cache_root: Path | None = None) -> Path:
+    """Folder a pinned Hub checkpoint is downloaded to.
+
+    A plain folder (``snapshot_download(local_dir=...)`` copies files) rather than the HF
+    cache's snapshot layout, which uses symlinks that Windows refuses without Developer Mode.
+
+    Args:
+        hub: The pinned checkpoint.
+        cache_root: Defaults to ``$HF_HOME`` (``~/.cache/huggingface``).
+
+    Returns:
+        ``<cache_root>/textshield/<user>--<repo>/<revision>``.
+    """
+    if cache_root is None:
+        from huggingface_hub import constants
+
+        cache_root = Path(constants.HF_HOME)
+    return cache_root / "textshield" / hub.repo_id.replace("/", "--") / hub.revision
+
+
+def resolve_checkpoint(
+    cfg: DemoConfig,
+    model: DemoModelConfig,
+    download: Callable[..., str] | None = None,
+    cache_root: Path | None = None,
+) -> ResolvedCheckpoint:
+    """Find a demo model's checkpoint: local folder first, else the pinned Hub revision.
+
+    A local checkpoint is used as is (it may be a re-trained model) and only reported as
+    verified or not. A Hub download is refused unless it hashes to the value the attack runs
+    recorded, so the demo always shows the models the report's numbers come from.
+
+    Args:
+        cfg: Demo settings.
+        model: Which model.
+        download: ``huggingface_hub.snapshot_download`` (injectable for tests).
+        cache_root: Where downloads go (:func:`hub_download_dir`); not ``checkpoints/``.
+
+    Returns:
+        The resolved checkpoint.
+
+    Raises:
+        ChecksumError: If the downloaded files do not match ``model.hub.sha256``.
+    """
+    local = checkpoint_dir(cfg, model)
+    hub = model.hub
+    if (local / "meta.json").exists():
+        verified = None if hub is None else checkpoint_sha256(local) == hub.sha256
+        return ResolvedCheckpoint(local, "local", verified)
+    if hub is None:
+        return ResolvedCheckpoint(local, "missing", None)
+    target = hub_download_dir(hub, cache_root)
+    exclude = (*HUB_NON_CHECKPOINT_FILES, DOWNLOAD_METADATA_DIR)
+    if (target / "meta.json").exists() and checkpoint_sha256(target, exclude) == hub.sha256:
+        return ResolvedCheckpoint(target, "hub", True)  # verified copy: no network needed
+    if download is None:
+        from huggingface_hub import snapshot_download as download
+    download(
+        repo_id=hub.repo_id,
+        revision=hub.revision,
+        local_dir=str(target),
+        ignore_patterns=list(HUB_NON_CHECKPOINT_FILES),
+    )
+    got = checkpoint_sha256(target, exclude)
+    if got != hub.sha256:
+        raise ChecksumError(
+            f"{hub.repo_id}@{hub.revision[:7]}: sha256 {got[:12]}… != expected "
+            f"{hub.sha256[:12]}… (configs/demo.yaml); refusing to load it. Delete {target} "
+            "to download it again."
+        )
+    return ResolvedCheckpoint(target, "hub", True)
 
 
 @dataclass(frozen=True)
