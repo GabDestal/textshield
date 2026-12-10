@@ -1,0 +1,13 @@
+# Only code + configs go into the image; checkpoints are mounted at run time (README, Docker).
+.git
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+checkpoints
+data
+results
+logs
+notebooks
+docs
+*.zip

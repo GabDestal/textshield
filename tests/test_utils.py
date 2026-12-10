@@ -29,7 +29,7 @@ MODEL_CONFIGS = sorted(
     p
     for p in CONFIGS.glob("*.yaml")
     if not p.name.startswith(("base_", "smoke_"))
-    and p.name not in ("attacks.yaml", "defenses.yaml")
+    and p.name not in ("attacks.yaml", "defenses.yaml", "demo.yaml")
 )
 
 
