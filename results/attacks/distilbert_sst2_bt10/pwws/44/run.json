@@ -1,0 +1,14 @@
+{
+  "model": "distilbert_sst2_bt10",
+  "attack": "pwws",
+  "seed": 44,
+  "recipe": {
+    "name": "pwws",
+    "textattack_recipe": "PWWSRen2019"
+  },
+  "query_budget": 2000,
+  "similarity_model": "sentence-transformers/all-mpnet-base-v2",
+  "checkpoint_sha256": "e2c4b3833f1b0726bf695f5d9851ebfef68d7177d569345fe509ef5c2e5806ec",
+  "attack_subset_sha256": "ca6dc1fd50fc7bcaea6088660755118c504ce20c1a8fb0bbd43f34a0805aafb8",
+  "textattack_version": "0.3.11"
+}

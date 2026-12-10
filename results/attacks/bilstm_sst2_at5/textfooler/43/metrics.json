@@ -1,0 +1,49 @@
+{
+  "model": "bilstm_sst2_at5",
+  "attack": "textfooler",
+  "seed": 43,
+  "metrics": {
+    "n": 500,
+    "n_successful": 374,
+    "n_failed": 17,
+    "n_skipped": 109,
+    "clean_accuracy": 0.782,
+    "attack_success_rate": 0.9565217391304348,
+    "accuracy_under_attack": 0.034,
+    "avg_pct_words_perturbed": 15.336048005284132,
+    "avg_num_queries": 73.43989769820972,
+    "avg_similarity": 0.853783430501739,
+    "median_similarity": 0.904559850692749,
+    "n_failed_budget_exhausted": 0,
+    "clean_check": {
+      "direct_accuracy": 0.782,
+      "n_disagreements": 0
+    }
+  },
+  "run": {
+    "model": "bilstm_sst2_at5",
+    "attack": "textfooler",
+    "seed": 43,
+    "recipe": {
+      "name": "textfooler",
+      "textattack_recipe": "TextFoolerJin2019"
+    },
+    "query_budget": 2000,
+    "similarity_model": "sentence-transformers/all-mpnet-base-v2",
+    "checkpoint_sha256": "b179d117dc766f61d8afa87b6472f30967d9fb555316a8976fe3e33dbabfc708",
+    "attack_subset_sha256": "ca6dc1fd50fc7bcaea6088660755118c504ce20c1a8fb0bbd43f34a0805aafb8",
+    "textattack_version": "0.3.11"
+  },
+  "timing": {
+    "attack_s": 59.84507083892822,
+    "mean_s_per_example": 0.11969014167785645
+  },
+  "hardware": {
+    "device": null,
+    "cpu": "Intel(R) Core(TM) Ultra 7 155H",
+    "gpu": null,
+    "cpu_threads": 16,
+    "ram_gb": 15.6,
+    "platform": "Windows-10-10.0.26300-SP0"
+  }
+}

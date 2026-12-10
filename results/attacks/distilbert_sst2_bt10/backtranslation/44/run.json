@@ -1,0 +1,16 @@
+{
+  "model": "distilbert_sst2_bt10",
+  "attack": "backtranslation",
+  "seed": 44,
+  "recipe": {
+    "name": "backtranslation",
+    "textattack_recipe": null
+  },
+  "query_budget": 2000,
+  "similarity_model": "sentence-transformers/all-mpnet-base-v2",
+  "checkpoint_sha256": "e2c4b3833f1b0726bf695f5d9851ebfef68d7177d569345fe509ef5c2e5806ec",
+  "attack_subset_sha256": "ca6dc1fd50fc7bcaea6088660755118c504ce20c1a8fb0bbd43f34a0805aafb8",
+  "textattack_version": "0.3.11",
+  "candidates_sha256": "928748ac769b519f6b964f58156bcd74d3d295089cbe26c8d565bf856f0b603f",
+  "tau": 0.7
+}

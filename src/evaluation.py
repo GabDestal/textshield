@@ -9,6 +9,7 @@ per-seed McNemar, secondary).
 from __future__ import annotations
 
 import json
+import os
 import re
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -738,12 +739,45 @@ def defense_report(
     return table, missing
 
 
+ASR_COLUMNS = {
+    "attack_success_rate_mean": "asr",
+    "valid_attack_success_rate_mean": "valid_asr",
+}
+
+
+def add_asr_columns(table: pd.DataFrame, robustness: pd.DataFrame) -> pd.DataFrame:
+    """Add clean/defended (valid) ASR from the robustness table to the comparisons table.
+
+    ASR is a ratio over the examples a model got right before the attack, and that set
+    differs between the two models, so it has no paired per-example form: it is reported
+    descriptively (seed mean) next to the tested accuracy difference. ``valid_asr`` is
+    ASR x the attack's label-preservation rate.
+
+    Args:
+        table: ``defense_report`` output.
+        robustness: ``robustness_table`` output (one row per model x attack).
+
+    Returns:
+        ``table`` with ``{clean,defended}_{asr,valid_asr}`` columns (NaN on ``clean`` rows
+        and for attacks without a preservation rate).
+    """
+    cols = [c for c in ASR_COLUMNS if c in robustness.columns]
+    rob = robustness[["model", "attack", *cols]].rename(columns=ASR_COLUMNS)
+    out = table
+    for side in ("clean", "defended"):
+        renamed = {"model": side, "attack": "metric"}
+        renamed |= {v: f"{side}_{v}" for v in ASR_COLUMNS.values()}
+        out = out.merge(rob.rename(columns=renamed), on=[side, "metric"], how="left")
+    return out
+
+
 def write_defense_report(
     defense_configs: Sequence[Path],
     defense_config: Path,
     results_root: Path,
     attack_root: Path,
     out_dir: Path,
+    robustness: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Build the defended-vs-clean table from finished runs (derived: rebuilt every call).
 
@@ -753,11 +787,12 @@ def write_defense_report(
         results_root: ``results`` (training predictions).
         attack_root: ``results/attacks``.
         out_dir: Output folder (``comparisons.csv``, ``missing.txt``).
+        robustness: Optional ``robustness_table`` output; adds the (valid) ASR columns.
 
     Returns:
         The comparisons table.
     """
-    from models.utils import load_config, load_defense_config
+    from models.utils import REPO_ROOT, load_config, load_defense_config
 
     st = load_defense_config(defense_config).statistics
     pairs = []
@@ -781,8 +816,12 @@ def write_defense_report(
         st.seed,
         st.mcnemar_exact_below,
     )
+    if robustness is not None and len(table):
+        table = add_asr_columns(table, robustness)
     out_dir.mkdir(parents=True, exist_ok=True)
     table.to_csv(out_dir / "comparisons.csv", index=False)
+    prefix = str(REPO_ROOT) + os.sep  # repo-relative paths in the committed list
+    missing = [m.replace(prefix, "").replace(os.sep, "/") for m in missing]
     (out_dir / "missing.txt").write_text("\n".join(missing) + "\n", encoding="utf-8")
     print(f"{len(table)} comparisons, {len(missing)} missing -> {out_dir}")
     return table
@@ -994,15 +1033,20 @@ def main(argv: list[str] | None = None) -> None:
     from models.utils import resolve_path
 
     root = resolve_path(args.attack_root)
+    pres_path = resolve_path(args.preservation)
+    preservation = label_preservation_by_attack(pres_path) if pres_path.exists() else None
     if args.defense_report:
         configs = sorted(resolve_path("configs").glob("*.yaml"))
         defended = [p for p in configs if re.search(r"^defense:", p.read_text("utf-8"), re.M)]
+        runs = collect_attack_runs(root)
+        check_comparable(runs)
         write_defense_report(
             defended,
             resolve_path(args.defense_config),
             resolve_path(args.results_root),
             root,
             resolve_path(args.defense_report),
+            robustness_table(runs, preservation),
         )
         return
     if args.error_analysis:
@@ -1015,10 +1059,7 @@ def main(argv: list[str] | None = None) -> None:
         return
     runs = collect_attack_runs(root)
     check_comparable(runs)
-    pres_path = resolve_path(args.preservation)
-    table = robustness_table(
-        runs, label_preservation_by_attack(pres_path) if pres_path.exists() else None
-    )
+    table = robustness_table(runs, preservation)
     runs.to_csv(root / "robustness_runs.csv", index=False)
     table.to_csv(root / "robustness_table.csv", index=False)
     pd.set_option("display.width", 200)

@@ -1,0 +1,5 @@
+bilstm_sst2_at10 seed=44
+accuracy=0.8166 macro_f1=0.8165 n=1821
+       class precision    recall        f1  support
+    negative    0.8277    0.8004    0.8138      912
+    positive    0.8062    0.8328    0.8193      909

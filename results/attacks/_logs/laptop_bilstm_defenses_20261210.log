@@ -1,0 +1,287 @@
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1796896468.247419   20824 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
+I0000 00:00:1796896475.115873   20824 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
+=== run 1/60: bilstm_sst2_at10 deepwordbug seed 42
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+WARNING:tensorflow:From C:\Users\gdest\textshield\.venv\lib\site-packages\tf_keras\src\losses.py:2976: The name tf.losses.sparse_softmax_cross_entropy is deprecated. Please use tf.compat.v1.losses.sparse_softmax_cross_entropy instead.
+
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\deepwordbug\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\deepwordbug\42] clean 0.784 | under attack 0.218 | ASR 0.722
+=== run 2/60: bilstm_sst2_at10 textfooler seed 42
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+WARNING:tensorflow:From C:\Users\gdest\textshield\.venv\lib\site-packages\tensorflow_hub\resolver.py:120: The name tf.gfile.MakeDirs is deprecated. Please use tf.io.gfile.makedirs instead.
+
+WARNING:tensorflow:From C:\Users\gdest\textshield\.venv\lib\site-packages\tensorflow_hub\resolver.py:120: The name tf.gfile.MakeDirs is deprecated. Please use tf.io.gfile.makedirs instead.
+
+WARNING:tensorflow:From C:\Users\gdest\textshield\.venv\lib\site-packages\tensorflow_hub\module_v2.py:126: The name tf.saved_model.load_v2 is deprecated. Please use tf.compat.v2.saved_model.load instead.
+
+WARNING:tensorflow:From C:\Users\gdest\textshield\.venv\lib\site-packages\tensorflow_hub\module_v2.py:126: The name tf.saved_model.load_v2 is deprecated. Please use tf.compat.v2.saved_model.load instead.
+
+I0000 00:00:1796896550.258475   20824 cpu_feature_guard.cc:227] This TensorFlow binary is optimized to use available CPU instructions in performance-critical operations.
+To enable the following instructions: SSE3 SSE4.1 SSE4.2 AVX AVX2 AVX_VNNI FMA, in other operations, rebuild TensorFlow with the appropriate compiler flags.
+E0000 00:00:1796896581.828144   20824 util.cc:131] oneDNN supports DT_INT64 only on platforms with AVX-512. Falling back to the default Eigen-based implementation if present.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\textfooler\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\textfooler\42] clean 0.784 | under attack 0.030 | ASR 0.962
+=== run 3/60: bilstm_sst2_at10 pwws seed 42
+[nltk_data] Downloading package omw-1.4 to
+[nltk_data]     C:\Users\gdest\AppData\Roaming\nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\pwws\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\pwws\42] clean 0.784 | under attack 0.078 | ASR 0.901
+=== run 4/60: bilstm_sst2_at10 backtranslation seed 42
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\backtranslation\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\backtranslation\42] clean 0.784 | under attack 0.572 | ASR 0.270
+=== run 5/60: bilstm_sst2_eda10 deepwordbug seed 42
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\deepwordbug\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\deepwordbug\42] clean 0.814 | under attack 0.168 | ASR 0.794
+=== run 6/60: bilstm_sst2_eda10 textfooler seed 42
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\textfooler\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\textfooler\42] clean 0.814 | under attack 0.030 | ASR 0.963
+=== run 7/60: bilstm_sst2_eda10 pwws seed 42
+[nltk_data] Downloading package omw-1.4 to
+[nltk_data]     C:\Users\gdest\AppData\Roaming\nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\pwws\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\pwws\42] clean 0.814 | under attack 0.080 | ASR 0.902
+=== run 8/60: bilstm_sst2_eda10 backtranslation seed 42
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\backtranslation\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\backtranslation\42] clean 0.814 | under attack 0.608 | ASR 0.253
+=== run 9/60: bilstm_sst2_bt10 deepwordbug seed 42
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\deepwordbug\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\deepwordbug\42] clean 0.820 | under attack 0.186 | ASR 0.773
+=== run 10/60: bilstm_sst2_bt10 textfooler seed 42
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\textfooler\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\textfooler\42] clean 0.820 | under attack 0.022 | ASR 0.973
+=== run 11/60: bilstm_sst2_bt10 pwws seed 42
+[nltk_data] Downloading package omw-1.4 to
+[nltk_data]     C:\Users\gdest\AppData\Roaming\nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\pwws\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\pwws\42] clean 0.820 | under attack 0.074 | ASR 0.910
+=== run 12/60: bilstm_sst2_bt10 backtranslation seed 42
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\backtranslation\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\backtranslation\42] clean 0.820 | under attack 0.642 | ASR 0.217
+=== run 13/60: bilstm_sst2_at5 deepwordbug seed 42
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\deepwordbug\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\deepwordbug\42] clean 0.818 | under attack 0.214 | ASR 0.738
+=== run 14/60: bilstm_sst2_at5 textfooler seed 42
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\textfooler\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\textfooler\42] clean 0.818 | under attack 0.028 | ASR 0.966
+=== run 15/60: bilstm_sst2_at5 pwws seed 42
+[nltk_data] Downloading package omw-1.4 to
+[nltk_data]     C:\Users\gdest\AppData\Roaming\nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\pwws\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\pwws\42] clean 0.818 | under attack 0.086 | ASR 0.895
+=== run 16/60: bilstm_sst2_at5 backtranslation seed 42
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\backtranslation\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\backtranslation\42] clean 0.818 | under attack 0.586 | ASR 0.284
+=== run 17/60: bilstm_sst2_at2p5 deepwordbug seed 42
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\deepwordbug\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\deepwordbug\42] clean 0.830 | under attack 0.250 | ASR 0.699
+=== run 18/60: bilstm_sst2_at2p5 textfooler seed 42
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\textfooler\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\textfooler\42] clean 0.830 | under attack 0.028 | ASR 0.966
+=== run 19/60: bilstm_sst2_at2p5 pwws seed 42
+[nltk_data] Downloading package omw-1.4 to
+[nltk_data]     C:\Users\gdest\AppData\Roaming\nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\pwws\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\pwws\42] clean 0.830 | under attack 0.066 | ASR 0.920
+=== run 20/60: bilstm_sst2_at2p5 backtranslation seed 42
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\backtranslation\42] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\backtranslation\42] clean 0.830 | under attack 0.590 | ASR 0.289
+=== run 21/60: bilstm_sst2_at10 deepwordbug seed 43
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\deepwordbug\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\deepwordbug\43] clean 0.808 | under attack 0.188 | ASR 0.767
+=== run 22/60: bilstm_sst2_at10 textfooler seed 43
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\textfooler\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\textfooler\43] clean 0.808 | under attack 0.044 | ASR 0.946
+=== run 23/60: bilstm_sst2_at10 pwws seed 43
+[nltk_data] Downloading package omw-1.4 to
+[nltk_data]     C:\Users\gdest\AppData\Roaming\nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\pwws\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\pwws\43] clean 0.808 | under attack 0.098 | ASR 0.879
+=== run 24/60: bilstm_sst2_at10 backtranslation seed 43
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\backtranslation\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\backtranslation\43] clean 0.808 | under attack 0.592 | ASR 0.267
+=== run 25/60: bilstm_sst2_eda10 deepwordbug seed 43
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\deepwordbug\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\deepwordbug\43] clean 0.830 | under attack 0.178 | ASR 0.786
+=== run 26/60: bilstm_sst2_eda10 textfooler seed 43
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\textfooler\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\textfooler\43] clean 0.830 | under attack 0.026 | ASR 0.969
+=== run 27/60: bilstm_sst2_eda10 pwws seed 43
+[nltk_data] Downloading package omw-1.4 to
+[nltk_data]     C:\Users\gdest\AppData\Roaming\nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\pwws\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\pwws\43] clean 0.830 | under attack 0.072 | ASR 0.913
+=== run 28/60: bilstm_sst2_eda10 backtranslation seed 43
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\backtranslation\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\backtranslation\43] clean 0.830 | under attack 0.628 | ASR 0.243
+=== run 29/60: bilstm_sst2_bt10 deepwordbug seed 43
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\deepwordbug\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\deepwordbug\43] clean 0.828 | under attack 0.220 | ASR 0.734
+=== run 30/60: bilstm_sst2_bt10 textfooler seed 43
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\textfooler\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\textfooler\43] clean 0.828 | under attack 0.032 | ASR 0.961
+=== run 31/60: bilstm_sst2_bt10 pwws seed 43
+[nltk_data] Downloading package omw-1.4 to
+[nltk_data]     C:\Users\gdest\AppData\Roaming\nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\pwws\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\pwws\43] clean 0.828 | under attack 0.074 | ASR 0.911
+=== run 32/60: bilstm_sst2_bt10 backtranslation seed 43
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\backtranslation\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\backtranslation\43] clean 0.828 | under attack 0.634 | ASR 0.234
+=== run 33/60: bilstm_sst2_at5 deepwordbug seed 43
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\deepwordbug\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\deepwordbug\43] clean 0.782 | under attack 0.176 | ASR 0.775
+=== run 34/60: bilstm_sst2_at5 textfooler seed 43
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\textfooler\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\textfooler\43] clean 0.782 | under attack 0.034 | ASR 0.957
+=== run 35/60: bilstm_sst2_at5 pwws seed 43
+[nltk_data] Downloading package omw-1.4 to
+[nltk_data]     C:\Users\gdest\AppData\Roaming\nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\pwws\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\pwws\43] clean 0.782 | under attack 0.092 | ASR 0.882
+=== run 36/60: bilstm_sst2_at5 backtranslation seed 43
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\backtranslation\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\backtranslation\43] clean 0.782 | under attack 0.590 | ASR 0.246
+=== run 37/60: bilstm_sst2_at2p5 deepwordbug seed 43
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\deepwordbug\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\deepwordbug\43] clean 0.814 | under attack 0.180 | ASR 0.779
+=== run 38/60: bilstm_sst2_at2p5 textfooler seed 43
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\textfooler\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\textfooler\43] clean 0.814 | under attack 0.036 | ASR 0.956
+=== run 39/60: bilstm_sst2_at2p5 pwws seed 43
+[nltk_data] Downloading package omw-1.4 to
+[nltk_data]     C:\Users\gdest\AppData\Roaming\nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\pwws\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\pwws\43] clean 0.814 | under attack 0.086 | ASR 0.894
+=== run 40/60: bilstm_sst2_at2p5 backtranslation seed 43
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\backtranslation\43] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\backtranslation\43] clean 0.814 | under attack 0.608 | ASR 0.253
+=== run 41/60: bilstm_sst2_at10 deepwordbug seed 44
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\deepwordbug\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\deepwordbug\44] clean 0.810 | under attack 0.234 | ASR 0.711
+=== run 42/60: bilstm_sst2_at10 textfooler seed 44
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\textfooler\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\textfooler\44] clean 0.810 | under attack 0.034 | ASR 0.958
+=== run 43/60: bilstm_sst2_at10 pwws seed 44
+[nltk_data] Downloading package omw-1.4 to
+[nltk_data]     C:\Users\gdest\AppData\Roaming\nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\pwws\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\pwws\44] clean 0.810 | under attack 0.088 | ASR 0.891
+=== run 44/60: bilstm_sst2_at10 backtranslation seed 44
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\backtranslation\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at10\backtranslation\44] clean 0.810 | under attack 0.588 | ASR 0.274
+=== run 45/60: bilstm_sst2_eda10 deepwordbug seed 44
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\deepwordbug\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\deepwordbug\44] clean 0.848 | under attack 0.194 | ASR 0.771
+=== run 46/60: bilstm_sst2_eda10 textfooler seed 44
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\textfooler\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\textfooler\44] clean 0.848 | under attack 0.034 | ASR 0.960
+=== run 47/60: bilstm_sst2_eda10 pwws seed 44
+[nltk_data] Downloading package omw-1.4 to
+[nltk_data]     C:\Users\gdest\AppData\Roaming\nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\pwws\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\pwws\44] clean 0.848 | under attack 0.076 | ASR 0.910
+=== run 48/60: bilstm_sst2_eda10 backtranslation seed 44
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\backtranslation\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_eda10\backtranslation\44] clean 0.848 | under attack 0.634 | ASR 0.252
+=== run 49/60: bilstm_sst2_bt10 deepwordbug seed 44
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\deepwordbug\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\deepwordbug\44] clean 0.806 | under attack 0.134 | ASR 0.834
+=== run 50/60: bilstm_sst2_bt10 textfooler seed 44
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\textfooler\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\textfooler\44] clean 0.806 | under attack 0.026 | ASR 0.968
+=== run 51/60: bilstm_sst2_bt10 pwws seed 44
+[nltk_data] Downloading package omw-1.4 to
+[nltk_data]     C:\Users\gdest\AppData\Roaming\nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\pwws\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\pwws\44] clean 0.806 | under attack 0.072 | ASR 0.911
+=== run 52/60: bilstm_sst2_bt10 backtranslation seed 44
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\backtranslation\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_bt10\backtranslation\44] clean 0.806 | under attack 0.634 | ASR 0.213
+=== run 53/60: bilstm_sst2_at5 deepwordbug seed 44
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\deepwordbug\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\deepwordbug\44] clean 0.814 | under attack 0.190 | ASR 0.767
+=== run 54/60: bilstm_sst2_at5 textfooler seed 44
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\textfooler\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\textfooler\44] clean 0.814 | under attack 0.032 | ASR 0.961
+=== run 55/60: bilstm_sst2_at5 pwws seed 44
+[nltk_data] Downloading package omw-1.4 to
+[nltk_data]     C:\Users\gdest\AppData\Roaming\nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\pwws\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\pwws\44] clean 0.814 | under attack 0.092 | ASR 0.887
+=== run 56/60: bilstm_sst2_at5 backtranslation seed 44
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\backtranslation\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at5\backtranslation\44] clean 0.814 | under attack 0.610 | ASR 0.251
+=== run 57/60: bilstm_sst2_at2p5 deepwordbug seed 44
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\deepwordbug\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\deepwordbug\44] clean 0.834 | under attack 0.226 | ASR 0.729
+=== run 58/60: bilstm_sst2_at2p5 textfooler seed 44
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\textfooler\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\textfooler\44] clean 0.834 | under attack 0.040 | ASR 0.952
+=== run 59/60: bilstm_sst2_at2p5 pwws seed 44
+[nltk_data] Downloading package omw-1.4 to
+[nltk_data]     C:\Users\gdest\AppData\Roaming\nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Unknown if model of class <class 'models.baseline.BiLSTMClassifier'> compatible with goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'>.
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\pwws\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\pwws\44] clean 0.834 | under attack 0.106 | ASR 0.873
+=== run 60/60: bilstm_sst2_at2p5 backtranslation seed 44
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\backtranslation\44] 0 done, 500 to attack
+[C:\Users\gdest\textshield\results\attacks\bilstm_sst2_at2p5\backtranslation\44] clean 0.834 | under attack 0.600 | ASR 0.281

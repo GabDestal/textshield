@@ -1,0 +1,49 @@
+{
+  "model": "distilbert_sst2_at2p5",
+  "attack": "textfooler",
+  "seed": 43,
+  "metrics": {
+    "n": 500,
+    "n_successful": 428,
+    "n_failed": 35,
+    "n_skipped": 37,
+    "clean_accuracy": 0.926,
+    "attack_success_rate": 0.9244060475161987,
+    "accuracy_under_attack": 0.07,
+    "avg_pct_words_perturbed": 16.826786066426678,
+    "avg_num_queries": 87.19222462203024,
+    "avg_similarity": 0.8111761850174343,
+    "median_similarity": 0.8639126420021057,
+    "n_failed_budget_exhausted": 0,
+    "clean_check": {
+      "direct_accuracy": 0.926,
+      "n_disagreements": 0
+    }
+  },
+  "run": {
+    "model": "distilbert_sst2_at2p5",
+    "attack": "textfooler",
+    "seed": 43,
+    "recipe": {
+      "name": "textfooler",
+      "textattack_recipe": "TextFoolerJin2019"
+    },
+    "query_budget": 2000,
+    "similarity_model": "sentence-transformers/all-mpnet-base-v2",
+    "checkpoint_sha256": "7ef540693bd843884d9b0e59c21551f52fefa12006195c555043aa0aa5abd33e",
+    "attack_subset_sha256": "ca6dc1fd50fc7bcaea6088660755118c504ce20c1a8fb0bbd43f34a0805aafb8",
+    "textattack_version": "0.3.11"
+  },
+  "timing": {
+    "attack_s": 185.28955507278442,
+    "mean_s_per_example": 0.3705791101455688
+  },
+  "hardware": {
+    "device": null,
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+    "gpu": "Tesla T4",
+    "cpu_threads": 2,
+    "ram_gb": 31.3,
+    "platform": "Linux-6.18.55+-x86_64-with-glibc2.39"
+  }
+}

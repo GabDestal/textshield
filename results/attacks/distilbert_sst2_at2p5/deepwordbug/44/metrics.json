@@ -1,0 +1,49 @@
+{
+  "model": "distilbert_sst2_at2p5",
+  "attack": "deepwordbug",
+  "seed": 44,
+  "metrics": {
+    "n": 500,
+    "n_successful": 397,
+    "n_failed": 61,
+    "n_skipped": 42,
+    "clean_accuracy": 0.916,
+    "attack_success_rate": 0.8668122270742358,
+    "accuracy_under_attack": 0.122,
+    "avg_pct_words_perturbed": 22.210741364487944,
+    "avg_num_queries": 27.16157205240175,
+    "avg_similarity": 0.7314696659941592,
+    "median_similarity": 0.800092875957489,
+    "n_failed_budget_exhausted": 0,
+    "clean_check": {
+      "direct_accuracy": 0.916,
+      "n_disagreements": 0
+    }
+  },
+  "run": {
+    "model": "distilbert_sst2_at2p5",
+    "attack": "deepwordbug",
+    "seed": 44,
+    "recipe": {
+      "name": "deepwordbug",
+      "textattack_recipe": "DeepWordBugGao2018"
+    },
+    "query_budget": 2000,
+    "similarity_model": "sentence-transformers/all-mpnet-base-v2",
+    "checkpoint_sha256": "a28d32b3f0142be876ad197bc5536fec09e99267d18b4859f1551a59c20379fb",
+    "attack_subset_sha256": "ca6dc1fd50fc7bcaea6088660755118c504ce20c1a8fb0bbd43f34a0805aafb8",
+    "textattack_version": "0.3.11"
+  },
+  "timing": {
+    "attack_s": 54.50318503379822,
+    "mean_s_per_example": 0.10900637006759643
+  },
+  "hardware": {
+    "device": null,
+    "cpu": "Intel(R) Xeon(R) CPU @ 2.00GHz",
+    "gpu": "Tesla T4",
+    "cpu_threads": 2,
+    "ram_gb": 31.3,
+    "platform": "Linux-6.18.55+-x86_64-with-glibc2.39"
+  }
+}

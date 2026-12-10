@@ -1,0 +1,5 @@
+bilstm_sst2_eda10 seed=42
+accuracy=0.8309 macro_f1=0.8309 n=1821
+       class precision    recall        f1  support
+    negative    0.8326    0.8289    0.8308      912
+    positive    0.8291    0.8328    0.8310      909

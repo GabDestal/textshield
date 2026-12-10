@@ -1,0 +1,849 @@
+$ python -m pytest -q -p no:cacheprovider tests/test_defenses.py tests/test_evaluation.py tests/test_utils.py
+...................................................                      [100%]
+=============================== warnings summary ===============================
+tests/test_defenses.py::test_adversarial_generation_resumes_and_pins
+  /usr/local/lib/python3.13/dist-packages/jieba/_compat.py:18: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+    import pkg_resources
+
+tests/test_defenses.py::test_adversarial_generation_resumes_and_pins
+  /usr/local/lib/python3.13/dist-packages/pkg_resources/__init__.py:3148: DeprecationWarning: Deprecated call to `pkg_resources.declare_namespace('google')`.
+  Implementing implicit namespace packages (as specified in PEP 420) is preferred to `pkg_resources.declare_namespace`. See https://setuptools.pypa.io/en/latest/references/keywords.html#keyword-namespace-packages
+    declare_namespace(pkg)
+
+tests/test_defenses.py::test_adversarial_generation_resumes_and_pins
+  /usr/local/lib/python3.13/dist-packages/pkg_resources/__init__.py:3148: DeprecationWarning: Deprecated call to `pkg_resources.declare_namespace('google.cloud')`.
+  Implementing implicit namespace packages (as specified in PEP 420) is preferred to `pkg_resources.declare_namespace`. See https://setuptools.pypa.io/en/latest/references/keywords.html#keyword-namespace-packages
+    declare_namespace(pkg)
+
+tests/test_defenses.py::test_adversarial_generation_resumes_and_pins
+  /usr/local/lib/python3.13/dist-packages/pkg_resources/__init__.py:2560: DeprecationWarning: Deprecated call to `pkg_resources.declare_namespace('google')`.
+  Implementing implicit namespace packages (as specified in PEP 420) is preferred to `pkg_resources.declare_namespace`. See https://setuptools.pypa.io/en/latest/references/keywords.html#keyword-namespace-packages
+    declare_namespace(parent)
+
+tests/test_defenses.py::test_adversarial_generation_resumes_and_pins
+tests/test_defenses.py::test_adversarial_generation_resumes_and_pins
+tests/test_defenses.py::test_adversarial_generation_resumes_and_pins
+tests/test_defenses.py::test_adversarial_generation_resumes_and_pins
+tests/test_defenses.py::test_adversarial_generation_resumes_and_pins
+tests/test_defenses.py::test_adversarial_generation_resumes_and_pins
+  /usr/local/lib/python3.13/dist-packages/textattack/shared/validators.py:94: DeprecationWarning: The 'warn' method is deprecated, use 'warning' instead
+    logger.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+51 passed, 10 warnings in 4.01s
+$ python -m src.defenses adversarial --config configs/distilbert_sst2.yaml --seeds 42 --max-new 2 --checkpoint-root /kaggle/input/notebooks/gabrieldestal/notebookef2ca9c6c5/checkpoints
+[/tmp/textshield/data/processed/sst2/defenses/adversarial/distilbert_sst2/42] deepwordbug: target 3349
+/usr/local/lib/python3.13/dist-packages/jieba/_compat.py:18: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/tmp/textshield/data/processed/sst2/defenses/adversarial/distilbert_sst2/42/deepwordbug.partial.jsonl] stopped at 2/3349; re-run to resume
+[/tmp/textshield/data/processed/sst2/defenses/adversarial/distilbert_sst2/42] textfooler: target 3349
+textattack: Downloading https://textattack.s3.amazonaws.com/word_embeddings/paragramcf.
+
+  0%|          | 0.00/481M [00:00<?, ?B/s]
+  0%|          | 279k/481M [00:00<03:03, 2.63MB/s]
+  1%|          | 4.49M/481M [00:00<00:18, 25.3MB/s]
+  2%|▏         | 11.7M/481M [00:00<00:10, 46.4MB/s]
+  3%|▎         | 16.8M/481M [00:00<00:10, 44.8MB/s]
+  5%|▌         | 25.2M/481M [00:00<00:09, 48.7MB/s]
+  7%|▋         | 33.5M/481M [00:00<00:07, 56.8MB/s]
+  9%|▊         | 41.9M/481M [00:00<00:07, 59.7MB/s]
+ 10%|█         | 50.3M/481M [00:00<00:07, 60.5MB/s]
+ 12%|█▏        | 58.7M/481M [00:01<00:07, 57.7MB/s]
+ 14%|█▍        | 67.1M/481M [00:01<00:07, 58.7MB/s]
+ 16%|█▌        | 75.5M/481M [00:01<00:07, 57.5MB/s]
+ 17%|█▋        | 83.9M/481M [00:01<00:07, 55.3MB/s]
+ 19%|█▉        | 92.3M/481M [00:01<00:07, 54.8MB/s]
+ 21%|██        | 99.9M/481M [00:01<00:06, 58.3MB/s]
+ 22%|██▏       | 106M/481M [00:01<00:06, 54.7MB/s] 
+ 23%|██▎       | 112M/481M [00:02<00:06, 57.3MB/s]
+ 25%|██▍       | 118M/481M [00:02<00:06, 52.5MB/s]
+ 26%|██▌       | 126M/481M [00:02<00:06, 53.2MB/s]
+ 28%|██▊       | 133M/481M [00:02<00:06, 57.7MB/s]
+ 30%|██▉       | 143M/481M [00:02<00:05, 61.3MB/s]
+ 31%|███▏      | 151M/481M [00:02<00:05, 64.1MB/s]
+ 33%|███▎      | 159M/481M [00:02<00:04, 66.7MB/s]
+ 35%|███▍      | 168M/481M [00:02<00:04, 65.5MB/s]
+ 37%|███▋      | 176M/481M [00:03<00:04, 67.3MB/s]
+ 38%|███▊      | 185M/481M [00:03<00:04, 63.7MB/s]
+ 40%|████      | 193M/481M [00:03<00:04, 67.1MB/s]
+ 42%|████▏     | 201M/481M [00:03<00:04, 69.8MB/s]
+ 44%|████▎     | 210M/481M [00:03<00:03, 70.0MB/s]
+ 45%|████▌     | 218M/481M [00:03<00:03, 70.0MB/s]
+ 47%|████▋     | 226M/481M [00:03<00:03, 71.8MB/s]
+ 49%|████▉     | 235M/481M [00:03<00:03, 69.6MB/s]
+ 51%|█████     | 243M/481M [00:04<00:03, 63.6MB/s]
+ 52%|█████▏    | 252M/481M [00:04<00:03, 66.2MB/s]
+ 54%|█████▍    | 260M/481M [00:04<00:03, 69.2MB/s]
+ 56%|█████▌    | 268M/481M [00:04<00:03, 65.9MB/s]
+ 57%|█████▋    | 277M/481M [00:04<00:02, 69.8MB/s]
+ 59%|█████▉    | 285M/481M [00:04<00:02, 71.4MB/s]
+ 61%|██████    | 294M/481M [00:04<00:02, 68.8MB/s]
+ 63%|██████▎   | 302M/481M [00:04<00:02, 67.0MB/s]
+ 64%|██████▍   | 310M/481M [00:05<00:02, 69.3MB/s]
+ 66%|██████▌   | 319M/481M [00:05<00:02, 62.4MB/s]
+ 68%|██████▊   | 327M/481M [00:05<00:02, 65.2MB/s]
+ 70%|██████▉   | 336M/481M [00:05<00:02, 64.6MB/s]
+ 71%|███████▏  | 344M/481M [00:05<00:02, 62.4MB/s]
+ 73%|███████▎  | 352M/481M [00:05<00:02, 62.9MB/s]
+ 75%|███████▍  | 361M/481M [00:05<00:01, 61.7MB/s]
+ 77%|███████▋  | 368M/481M [00:05<00:01, 65.5MB/s]
+ 78%|███████▊  | 375M/481M [00:06<00:01, 66.4MB/s]
+ 79%|███████▉  | 382M/481M [00:06<00:01, 66.6MB/s]
+ 81%|████████  | 389M/481M [00:06<00:01, 64.6MB/s]
+ 82%|████████▏ | 396M/481M [00:06<00:01, 66.8MB/s]
+ 84%|████████▎ | 403M/481M [00:06<00:01, 63.4MB/s]
+ 85%|████████▌ | 411M/481M [00:06<00:01, 65.9MB/s]
+ 87%|████████▋ | 419M/481M [00:06<00:00, 69.9MB/s]
+ 89%|████████▉ | 428M/481M [00:06<00:00, 71.3MB/s]
+ 91%|█████████ | 436M/481M [00:06<00:00, 69.8MB/s]
+ 92%|█████████▏| 445M/481M [00:07<00:00, 62.0MB/s]
+ 94%|█████████▍| 453M/481M [00:07<00:00, 63.5MB/s]
+ 96%|█████████▌| 461M/481M [00:07<00:00, 65.6MB/s]
+ 98%|█████████▊| 470M/481M [00:07<00:00, 70.5MB/s]
+ 99%|█████████▉| 478M/481M [00:07<00:00, 73.9MB/s]
+100%|██████████| 481M/481M [00:07<00:00, 63.4MB/s]
+textattack: Unzipping file /root/.cache/textattack/tmp00fjj5o9.zip to /root/.cache/textattack/word_embeddings/paragramcf.
+textattack: Successfully saved word_embeddings/paragramcf to cache.
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/tmp/textshield/data/processed/sst2/defenses/adversarial/distilbert_sst2/42/textfooler.partial.jsonl] stopped at 2/3349; re-run to resume
+unfinished seeds (re-run to resume): [42]
+$ python -m src.defenses bt-pool --config configs/distilbert_sst2.yaml
+/usr/local/lib/python3.13/dist-packages/transformers/models/marian/tokenization_marian.py:175: UserWarning: Recommended: pip install sacremoses.
+  warnings.warn("Recommended: pip install sacremoses.")
+/usr/local/lib/python3.13/dist-packages/transformers/models/marian/tokenization_marian.py:175: UserWarning: Recommended: pip install sacremoses.
+  warnings.warn("Recommended: pip install sacremoses.")
+  en->fr: 64/6033
+  en->fr: 128/6033
+  en->fr: 192/6033
+  en->fr: 256/6033
+  en->fr: 320/6033
+  en->fr: 384/6033
+  en->fr: 448/6033
+  en->fr: 512/6033
+  en->fr: 576/6033
+  en->fr: 640/6033
+  en->fr: 704/6033
+  en->fr: 768/6033
+  en->fr: 832/6033
+  en->fr: 896/6033
+  en->fr: 960/6033
+  en->fr: 1024/6033
+  en->fr: 1088/6033
+  en->fr: 1152/6033
+  en->fr: 1216/6033
+  en->fr: 1280/6033
+  en->fr: 1344/6033
+  en->fr: 1408/6033
+  en->fr: 1472/6033
+  en->fr: 1536/6033
+  en->fr: 1600/6033
+  en->fr: 1664/6033
+  en->fr: 1728/6033
+  en->fr: 1792/6033
+  en->fr: 1856/6033
+  en->fr: 1920/6033
+  en->fr: 1984/6033
+  en->fr: 2048/6033
+  en->fr: 2112/6033
+  en->fr: 2176/6033
+  en->fr: 2240/6033
+  en->fr: 2304/6033
+  en->fr: 2368/6033
+  en->fr: 2432/6033
+  en->fr: 2496/6033
+  en->fr: 2560/6033
+  en->fr: 2624/6033
+  en->fr: 2688/6033
+  en->fr: 2752/6033
+  en->fr: 2816/6033
+  en->fr: 2880/6033
+  en->fr: 2944/6033
+  en->fr: 3008/6033
+  en->fr: 3072/6033
+  en->fr: 3136/6033
+  en->fr: 3200/6033
+  en->fr: 3264/6033
+  en->fr: 3328/6033
+  en->fr: 3392/6033
+  en->fr: 3456/6033
+  en->fr: 3520/6033
+  en->fr: 3584/6033
+  en->fr: 3648/6033
+  en->fr: 3712/6033
+  en->fr: 3776/6033
+  en->fr: 3840/6033
+  en->fr: 3904/6033
+  en->fr: 3968/6033
+  en->fr: 4032/6033
+  en->fr: 4096/6033
+  en->fr: 4160/6033
+  en->fr: 4224/6033
+  en->fr: 4288/6033
+  en->fr: 4352/6033
+  en->fr: 4416/6033
+  en->fr: 4480/6033
+  en->fr: 4544/6033
+  en->fr: 4608/6033
+  en->fr: 4672/6033
+  en->fr: 4736/6033
+  en->fr: 4800/6033
+  en->fr: 4864/6033
+  en->fr: 4928/6033
+  en->fr: 4992/6033
+  en->fr: 5056/6033
+  en->fr: 5120/6033
+  en->fr: 5184/6033
+  en->fr: 5248/6033
+  en->fr: 5312/6033
+  en->fr: 5376/6033
+  en->fr: 5440/6033
+  en->fr: 5504/6033
+  en->fr: 5568/6033
+  en->fr: 5632/6033
+  en->fr: 5696/6033
+  en->fr: 5760/6033
+  en->fr: 5824/6033
+  en->fr: 5888/6033
+  en->fr: 5952/6033
+  en->fr: 6016/6033
+  en->fr: 6033/6033
+  fr->en: 64/6033
+  fr->en: 128/6033
+  fr->en: 192/6033
+  fr->en: 256/6033
+  fr->en: 320/6033
+  fr->en: 384/6033
+  fr->en: 448/6033
+  fr->en: 512/6033
+  fr->en: 576/6033
+  fr->en: 640/6033
+  fr->en: 704/6033
+  fr->en: 768/6033
+  fr->en: 832/6033
+  fr->en: 896/6033
+  fr->en: 960/6033
+  fr->en: 1024/6033
+  fr->en: 1088/6033
+  fr->en: 1152/6033
+  fr->en: 1216/6033
+  fr->en: 1280/6033
+  fr->en: 1344/6033
+  fr->en: 1408/6033
+  fr->en: 1472/6033
+  fr->en: 1536/6033
+  fr->en: 1600/6033
+  fr->en: 1664/6033
+  fr->en: 1728/6033
+  fr->en: 1792/6033
+  fr->en: 1856/6033
+  fr->en: 1920/6033
+  fr->en: 1984/6033
+  fr->en: 2048/6033
+  fr->en: 2112/6033
+  fr->en: 2176/6033
+  fr->en: 2240/6033
+  fr->en: 2304/6033
+  fr->en: 2368/6033
+  fr->en: 2432/6033
+  fr->en: 2496/6033
+  fr->en: 2560/6033
+  fr->en: 2624/6033
+  fr->en: 2688/6033
+  fr->en: 2752/6033
+  fr->en: 2816/6033
+  fr->en: 2880/6033
+  fr->en: 2944/6033
+  fr->en: 3008/6033
+  fr->en: 3072/6033
+  fr->en: 3136/6033
+  fr->en: 3200/6033
+  fr->en: 3264/6033
+  fr->en: 3328/6033
+  fr->en: 3392/6033
+  fr->en: 3456/6033
+  fr->en: 3520/6033
+  fr->en: 3584/6033
+  fr->en: 3648/6033
+  fr->en: 3712/6033
+  fr->en: 3776/6033
+  fr->en: 3840/6033
+  fr->en: 3904/6033
+  fr->en: 3968/6033
+  fr->en: 4032/6033
+  fr->en: 4096/6033
+  fr->en: 4160/6033
+  fr->en: 4224/6033
+  fr->en: 4288/6033
+  fr->en: 4352/6033
+  fr->en: 4416/6033
+  fr->en: 4480/6033
+  fr->en: 4544/6033
+  fr->en: 4608/6033
+  fr->en: 4672/6033
+  fr->en: 4736/6033
+  fr->en: 4800/6033
+  fr->en: 4864/6033
+  fr->en: 4928/6033
+  fr->en: 4992/6033
+  fr->en: 5056/6033
+  fr->en: 5120/6033
+  fr->en: 5184/6033
+  fr->en: 5248/6033
+  fr->en: 5312/6033
+  fr->en: 5376/6033
+  fr->en: 5440/6033
+  fr->en: 5504/6033
+  fr->en: 5568/6033
+  fr->en: 5632/6033
+  fr->en: 5696/6033
+  fr->en: 5760/6033
+  fr->en: 5824/6033
+  fr->en: 5888/6033
+  fr->en: 5952/6033
+  fr->en: 6016/6033
+  fr->en: 6033/6033
+  en->de: 64/5967
+  en->de: 128/5967
+  en->de: 192/5967
+  en->de: 256/5967
+  en->de: 320/5967
+  en->de: 384/5967
+  en->de: 448/5967
+  en->de: 512/5967
+  en->de: 576/5967
+  en->de: 640/5967
+  en->de: 704/5967
+  en->de: 768/5967
+  en->de: 832/5967
+  en->de: 896/5967
+  en->de: 960/5967
+  en->de: 1024/5967
+  en->de: 1088/5967
+  en->de: 1152/5967
+  en->de: 1216/5967
+  en->de: 1280/5967
+  en->de: 1344/5967
+  en->de: 1408/5967
+  en->de: 1472/5967
+  en->de: 1536/5967
+  en->de: 1600/5967
+  en->de: 1664/5967
+  en->de: 1728/5967
+  en->de: 1792/5967
+  en->de: 1856/5967
+  en->de: 1920/5967
+  en->de: 1984/5967
+  en->de: 2048/5967
+  en->de: 2112/5967
+  en->de: 2176/5967
+  en->de: 2240/5967
+  en->de: 2304/5967
+  en->de: 2368/5967
+  en->de: 2432/5967
+  en->de: 2496/5967
+  en->de: 2560/5967
+  en->de: 2624/5967
+  en->de: 2688/5967
+  en->de: 2752/5967
+  en->de: 2816/5967
+  en->de: 2880/5967
+  en->de: 2944/5967
+  en->de: 3008/5967
+  en->de: 3072/5967
+  en->de: 3136/5967
+  en->de: 3200/5967
+  en->de: 3264/5967
+  en->de: 3328/5967
+  en->de: 3392/5967
+  en->de: 3456/5967
+  en->de: 3520/5967
+  en->de: 3584/5967
+  en->de: 3648/5967
+  en->de: 3712/5967
+  en->de: 3776/5967
+  en->de: 3840/5967
+  en->de: 3904/5967
+  en->de: 3968/5967
+  en->de: 4032/5967
+  en->de: 4096/5967
+  en->de: 4160/5967
+  en->de: 4224/5967
+  en->de: 4288/5967
+  en->de: 4352/5967
+  en->de: 4416/5967
+  en->de: 4480/5967
+  en->de: 4544/5967
+  en->de: 4608/5967
+  en->de: 4672/5967
+  en->de: 4736/5967
+  en->de: 4800/5967
+  en->de: 4864/5967
+  en->de: 4928/5967
+  en->de: 4992/5967
+  en->de: 5056/5967
+  en->de: 5120/5967
+  en->de: 5184/5967
+  en->de: 5248/5967
+  en->de: 5312/5967
+  en->de: 5376/5967
+  en->de: 5440/5967
+  en->de: 5504/5967
+  en->de: 5568/5967
+  en->de: 5632/5967
+  en->de: 5696/5967
+  en->de: 5760/5967
+  en->de: 5824/5967
+  en->de: 5888/5967
+  en->de: 5952/5967
+  en->de: 5967/5967
+  de->en: 64/5967
+  de->en: 128/5967
+  de->en: 192/5967
+  de->en: 256/5967
+  de->en: 320/5967
+  de->en: 384/5967
+  de->en: 448/5967
+  de->en: 512/5967
+  de->en: 576/5967
+  de->en: 640/5967
+  de->en: 704/5967
+  de->en: 768/5967
+  de->en: 832/5967
+  de->en: 896/5967
+  de->en: 960/5967
+  de->en: 1024/5967
+  de->en: 1088/5967
+  de->en: 1152/5967
+  de->en: 1216/5967
+  de->en: 1280/5967
+  de->en: 1344/5967
+  de->en: 1408/5967
+  de->en: 1472/5967
+  de->en: 1536/5967
+  de->en: 1600/5967
+  de->en: 1664/5967
+  de->en: 1728/5967
+  de->en: 1792/5967
+  de->en: 1856/5967
+  de->en: 1920/5967
+  de->en: 1984/5967
+  de->en: 2048/5967
+  de->en: 2112/5967
+  de->en: 2176/5967
+  de->en: 2240/5967
+  de->en: 2304/5967
+  de->en: 2368/5967
+  de->en: 2432/5967
+  de->en: 2496/5967
+  de->en: 2560/5967
+  de->en: 2624/5967
+  de->en: 2688/5967
+  de->en: 2752/5967
+  de->en: 2816/5967
+  de->en: 2880/5967
+  de->en: 2944/5967
+  de->en: 3008/5967
+  de->en: 3072/5967
+  de->en: 3136/5967
+  de->en: 3200/5967
+  de->en: 3264/5967
+  de->en: 3328/5967
+  de->en: 3392/5967
+  de->en: 3456/5967
+  de->en: 3520/5967
+  de->en: 3584/5967
+  de->en: 3648/5967
+  de->en: 3712/5967
+  de->en: 3776/5967
+  de->en: 3840/5967
+  de->en: 3904/5967
+  de->en: 3968/5967
+  de->en: 4032/5967
+  de->en: 4096/5967
+  de->en: 4160/5967
+  de->en: 4224/5967
+  de->en: 4288/5967
+  de->en: 4352/5967
+  de->en: 4416/5967
+  de->en: 4480/5967
+  de->en: 4544/5967
+  de->en: 4608/5967
+  de->en: 4672/5967
+  de->en: 4736/5967
+  de->en: 4800/5967
+  de->en: 4864/5967
+  de->en: 4928/5967
+  de->en: 4992/5967
+  de->en: 5056/5967
+  de->en: 5120/5967
+  de->en: 5184/5967
+  de->en: 5248/5967
+  de->en: 5312/5967
+  de->en: 5376/5967
+  de->en: 5440/5967
+  de->en: 5504/5967
+  de->en: 5568/5967
+  de->en: 5632/5967
+  de->en: 5696/5967
+  de->en: 5760/5967
+  de->en: 5824/5967
+  de->en: 5888/5967
+  de->en: 5952/5967
+  de->en: 5967/5967
+[/tmp/textshield/data/processed/sst2/defenses/backtranslation_pool.parquet] 12000 back-translations (480 unchanged)
+$ python -m src.defenses adversarial --config configs/distilbert_sst2.yaml --checkpoint-root /kaggle/input/notebooks/gabrieldestal/notebookef2ca9c6c5/checkpoints
+[/tmp/textshield/data/processed/sst2/defenses/adversarial/distilbert_sst2/42] deepwordbug: target 3349
+/usr/local/lib/python3.13/dist-packages/jieba/_compat.py:18: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+  deepwordbug: 366/3349 after 500 new
+  deepwordbug: 712/3349 after 1000 new
+  deepwordbug: 1068/3349 after 1500 new
+  deepwordbug: 1408/3349 after 2000 new
+  deepwordbug: 1777/3349 after 2500 new
+  deepwordbug: 2137/3349 after 3000 new
+  deepwordbug: 2504/3349 after 3500 new
+  deepwordbug: 2839/3349 after 4000 new
+  deepwordbug: 3199/3349 after 4500 new
+[/tmp/textshield/data/processed/sst2/defenses/adversarial/distilbert_sst2/42] textfooler: target 3349
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+  textfooler: 453/3349 after 500 new
+  textfooler: 899/3349 after 1000 new
+  textfooler: 1358/3349 after 1500 new
+  textfooler: 1822/3349 after 2000 new
+  textfooler: 2265/3349 after 2500 new
+  textfooler: 2712/3349 after 3000 new
+  textfooler: 3173/3349 after 3500 new
+[/tmp/textshield/data/processed/sst2/defenses/adversarial/distilbert_sst2/42] 6698 adversarial examples
+[/tmp/textshield/data/processed/sst2/defenses/adversarial/distilbert_sst2/43] deepwordbug: target 3349
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+  deepwordbug: 404/3349 after 500 new
+  deepwordbug: 801/3349 after 1000 new
+  deepwordbug: 1194/3349 after 1500 new
+  deepwordbug: 1581/3349 after 2000 new
+  deepwordbug: 1989/3349 after 2500 new
+  deepwordbug: 2400/3349 after 3000 new
+  deepwordbug: 2792/3349 after 3500 new
+  deepwordbug: 3189/3349 after 4000 new
+[/tmp/textshield/data/processed/sst2/defenses/adversarial/distilbert_sst2/43] textfooler: target 3349
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+  textfooler: 466/3349 after 500 new
+  textfooler: 932/3349 after 1000 new
+  textfooler: 1409/3349 after 1500 new
+  textfooler: 1896/3349 after 2000 new
+  textfooler: 2364/3349 after 2500 new
+  textfooler: 2839/3349 after 3000 new
+  textfooler: 3310/3349 after 3500 new
+[/tmp/textshield/data/processed/sst2/defenses/adversarial/distilbert_sst2/43] 6698 adversarial examples
+[/tmp/textshield/data/processed/sst2/defenses/adversarial/distilbert_sst2/44] deepwordbug: target 3349
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+  deepwordbug: 371/3349 after 500 new
+  deepwordbug: 732/3349 after 1000 new
+  deepwordbug: 1083/3349 after 1500 new
+  deepwordbug: 1448/3349 after 2000 new
+  deepwordbug: 1829/3349 after 2500 new
+  deepwordbug: 2201/3349 after 3000 new
+  deepwordbug: 2578/3349 after 3500 new
+  deepwordbug: 2936/3349 after 4000 new
+  deepwordbug: 3316/3349 after 4500 new
+[/tmp/textshield/data/processed/sst2/defenses/adversarial/distilbert_sst2/44] textfooler: target 3349
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+  textfooler: 465/3349 after 500 new
+  textfooler: 919/3349 after 1000 new
+  textfooler: 1389/3349 after 1500 new
+  textfooler: 1859/3349 after 2000 new
+  textfooler: 2323/3349 after 2500 new
+  textfooler: 2791/3349 after 3000 new
+  textfooler: 3256/3349 after 3500 new
+[/tmp/textshield/data/processed/sst2/defenses/adversarial/distilbert_sst2/44] 6698 adversarial examples
+$ python -m src.defenses eda --config configs/distilbert_sst2.yaml
+/usr/local/lib/python3.13/dist-packages/jieba/_compat.py:18: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+[nltk_data] Downloading package omw-1.4 to /usr/share/nltk_data...
+[nltk_data]   Unzipping corpora/omw-1.4.zip.
+[nltk_data] Downloading package omw-1.4 to /usr/share/nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+[nltk_data] Downloading package omw-1.4 to /usr/share/nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+[/tmp/textshield/data/processed/sst2/defenses/eda/distilbert_sst2/42] 6698 EDA copies (42 unchanged)
+[/tmp/textshield/data/processed/sst2/defenses/eda/distilbert_sst2/43] 6698 EDA copies (35 unchanged)
+[/tmp/textshield/data/processed/sst2/defenses/eda/distilbert_sst2/44] 6698 EDA copies (44 unchanged)
+$ python -m src.training --config configs/distilbert_sst2_at10.yaml --seed 42 --skip-existing --results-root /kaggle/working/results --checkpoint-root /kaggle/working/checkpoints
+Some weights of DistilBertForSequenceClassification were not initialized from the model checkpoint at distilbert-base-uncased and are newly initialized: ['classifier.bias', 'classifier.weight', 'pre_classifier.bias', 'pre_classifier.weight']
+You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
+[distilbert_sst2_at10 seed=42] defense adversarial 0.1: +6698 examples (6698 requested)
+[distilbert_sst2_at10 seed=42] device=cuda train=73675
+  ep 0.50 step 1152/6909 loss 0.3932 val_acc 0.8945 val_f1 0.8938 * (61s)
+  ep 1.00 step 2303/6909 loss 0.2482 val_acc 0.9163 val_f1 0.9163 * (119s)
+  ep 1.50 step 3455/6909 loss 0.1609 val_acc 0.8945 val_f1 0.8943 (178s)
+  ep 2.00 step 4606/6909 loss 0.1496 val_acc 0.9048 val_f1 0.9048 (235s)
+  ep 2.50 step 5758/6909 loss 0.1004 val_acc 0.9014 val_f1 0.9013 (294s)
+  ep 3.00 step 6909/6909 loss 0.0939 val_acc 0.9014 val_f1 0.9013 (352s)
+[distilbert_sst2_at10 seed=42] done: val_acc=0.9163 test_acc=0.9160 test_f1=0.9160
+$ python -m src.training --config configs/distilbert_sst2_eda10.yaml --seed 42 --skip-existing --results-root /kaggle/working/results --checkpoint-root /kaggle/working/checkpoints
+Some weights of DistilBertForSequenceClassification were not initialized from the model checkpoint at distilbert-base-uncased and are newly initialized: ['classifier.bias', 'classifier.weight', 'pre_classifier.bias', 'pre_classifier.weight']
+You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
+[distilbert_sst2_eda10 seed=42] defense eda 0.1: +6698 examples (6698 requested)
+[distilbert_sst2_eda10 seed=42] device=cuda train=73675
+  ep 0.50 step 1152/6909 loss 0.3363 val_acc 0.8911 val_f1 0.8905 * (58s)
+  ep 1.00 step 2303/6909 loss 0.1934 val_acc 0.9002 val_f1 0.9002 * (116s)
+  ep 1.50 step 3455/6909 loss 0.1193 val_acc 0.8979 val_f1 0.8976 (174s)
+  ep 2.00 step 4606/6909 loss 0.1186 val_acc 0.9002 val_f1 0.9001 (231s)
+  ep 2.50 step 5758/6909 loss 0.0805 val_acc 0.9083 val_f1 0.9082 * (289s)
+  ep 3.00 step 6909/6909 loss 0.0784 val_acc 0.9037 val_f1 0.9035 (347s)
+[distilbert_sst2_eda10 seed=42] done: val_acc=0.9083 test_acc=0.9242 test_f1=0.9242
+$ python -m src.training --config configs/distilbert_sst2_bt10.yaml --seed 42 --skip-existing --results-root /kaggle/working/results --checkpoint-root /kaggle/working/checkpoints
+Some weights of DistilBertForSequenceClassification were not initialized from the model checkpoint at distilbert-base-uncased and are newly initialized: ['classifier.bias', 'classifier.weight', 'pre_classifier.bias', 'pre_classifier.weight']
+You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
+[distilbert_sst2_bt10 seed=42] defense backtranslation 0.1: +6698 examples (6698 requested)
+[distilbert_sst2_bt10 seed=42] device=cuda train=73675
+  ep 0.50 step 1152/6909 loss 0.3364 val_acc 0.8979 val_f1 0.8975 * (58s)
+  ep 1.00 step 2303/6909 loss 0.1939 val_acc 0.9048 val_f1 0.9048 * (116s)
+  ep 1.50 step 3455/6909 loss 0.1221 val_acc 0.9071 val_f1 0.9070 * (175s)
+  ep 2.00 step 4606/6909 loss 0.1188 val_acc 0.8979 val_f1 0.8979 (232s)
+  ep 2.50 step 5758/6909 loss 0.0815 val_acc 0.8991 val_f1 0.8990 (290s)
+  ep 3.00 step 6909/6909 loss 0.0801 val_acc 0.9025 val_f1 0.9025 (348s)
+[distilbert_sst2_bt10 seed=42] done: val_acc=0.9071 test_acc=0.9226 test_f1=0.9225
+$ python -m src.training --config configs/distilbert_sst2_at10.yaml --seed 43 --skip-existing --results-root /kaggle/working/results --checkpoint-root /kaggle/working/checkpoints
+Some weights of DistilBertForSequenceClassification were not initialized from the model checkpoint at distilbert-base-uncased and are newly initialized: ['classifier.bias', 'classifier.weight', 'pre_classifier.bias', 'pre_classifier.weight']
+You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
+[distilbert_sst2_at10 seed=43] defense adversarial 0.1: +6698 examples (6698 requested)
+[distilbert_sst2_at10 seed=43] device=cuda train=73675
+  ep 0.50 step 1152/6909 loss 0.3927 val_acc 0.8922 val_f1 0.8921 * (58s)
+  ep 1.00 step 2303/6909 loss 0.2510 val_acc 0.9037 val_f1 0.9037 * (117s)
+  ep 1.50 step 3455/6909 loss 0.1655 val_acc 0.9048 val_f1 0.9048 * (175s)
+  ep 2.00 step 4606/6909 loss 0.1557 val_acc 0.9002 val_f1 0.9002 (234s)
+  ep 2.50 step 5758/6909 loss 0.0994 val_acc 0.9071 val_f1 0.9070 * (292s)
+  ep 3.00 step 6909/6909 loss 0.1036 val_acc 0.9025 val_f1 0.9024 (350s)
+[distilbert_sst2_at10 seed=43] done: val_acc=0.9071 test_acc=0.9154 test_f1=0.9154
+$ python -m src.training --config configs/distilbert_sst2_eda10.yaml --seed 43 --skip-existing --results-root /kaggle/working/results --checkpoint-root /kaggle/working/checkpoints
+Some weights of DistilBertForSequenceClassification were not initialized from the model checkpoint at distilbert-base-uncased and are newly initialized: ['classifier.bias', 'classifier.weight', 'pre_classifier.bias', 'pre_classifier.weight']
+You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
+[distilbert_sst2_eda10 seed=43] defense eda 0.1: +6698 examples (6698 requested)
+[distilbert_sst2_eda10 seed=43] device=cuda train=73675
+  ep 0.50 step 1152/6909 loss 0.3355 val_acc 0.8922 val_f1 0.8916 * (58s)
+  ep 1.00 step 2303/6909 loss 0.1906 val_acc 0.9002 val_f1 0.9002 * (116s)
+  ep 1.50 step 3455/6909 loss 0.1219 val_acc 0.9060 val_f1 0.9059 * (174s)
+  ep 2.00 step 4606/6909 loss 0.1186 val_acc 0.9014 val_f1 0.9013 (232s)
+  ep 2.50 step 5758/6909 loss 0.0775 val_acc 0.9083 val_f1 0.9080 * (289s)
+  ep 3.00 step 6909/6909 loss 0.0810 val_acc 0.9060 val_f1 0.9059 (347s)
+[distilbert_sst2_eda10 seed=43] done: val_acc=0.9083 test_acc=0.9231 test_f1=0.9230
+$ python -m src.training --config configs/distilbert_sst2_bt10.yaml --seed 43 --skip-existing --results-root /kaggle/working/results --checkpoint-root /kaggle/working/checkpoints
+Some weights of DistilBertForSequenceClassification were not initialized from the model checkpoint at distilbert-base-uncased and are newly initialized: ['classifier.bias', 'classifier.weight', 'pre_classifier.bias', 'pre_classifier.weight']
+You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
+[distilbert_sst2_bt10 seed=43] defense backtranslation 0.1: +6698 examples (6698 requested)
+[distilbert_sst2_bt10 seed=43] device=cuda train=73675
+  ep 0.50 step 1152/6909 loss 0.3403 val_acc 0.8991 val_f1 0.8989 * (58s)
+  ep 1.00 step 2303/6909 loss 0.1955 val_acc 0.9071 val_f1 0.9070 * (116s)
+  ep 1.50 step 3455/6909 loss 0.1264 val_acc 0.9048 val_f1 0.9048 (174s)
+  ep 2.00 step 4606/6909 loss 0.1203 val_acc 0.9048 val_f1 0.9047 (232s)
+  ep 2.50 step 5758/6909 loss 0.0769 val_acc 0.9060 val_f1 0.9057 (289s)
+  ep 3.00 step 6909/6909 loss 0.0845 val_acc 0.9083 val_f1 0.9081 * (347s)
+[distilbert_sst2_bt10 seed=43] done: val_acc=0.9083 test_acc=0.9270 test_f1=0.9269
+$ python -m src.training --config configs/distilbert_sst2_at10.yaml --seed 44 --skip-existing --results-root /kaggle/working/results --checkpoint-root /kaggle/working/checkpoints
+Some weights of DistilBertForSequenceClassification were not initialized from the model checkpoint at distilbert-base-uncased and are newly initialized: ['classifier.bias', 'classifier.weight', 'pre_classifier.bias', 'pre_classifier.weight']
+You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
+[distilbert_sst2_at10 seed=44] defense adversarial 0.1: +6698 examples (6698 requested)
+[distilbert_sst2_at10 seed=44] device=cuda train=73675
+  ep 0.50 step 1152/6909 loss 0.3854 val_acc 0.8830 val_f1 0.8827 * (59s)
+  ep 1.00 step 2303/6909 loss 0.2476 val_acc 0.8933 val_f1 0.8933 * (117s)
+  ep 1.50 step 3455/6909 loss 0.1601 val_acc 0.8911 val_f1 0.8910 (176s)
+  ep 2.00 step 4606/6909 loss 0.1458 val_acc 0.8922 val_f1 0.8921 (233s)
+  ep 2.50 step 5758/6909 loss 0.0970 val_acc 0.8899 val_f1 0.8898 (291s)
+  ep 3.00 step 6909/6909 loss 0.0950 val_acc 0.8945 val_f1 0.8944 * (349s)
+[distilbert_sst2_at10 seed=44] done: val_acc=0.8945 test_acc=0.9127 test_f1=0.9126
+$ python -m src.training --config configs/distilbert_sst2_eda10.yaml --seed 44 --skip-existing --results-root /kaggle/working/results --checkpoint-root /kaggle/working/checkpoints
+Some weights of DistilBertForSequenceClassification were not initialized from the model checkpoint at distilbert-base-uncased and are newly initialized: ['classifier.bias', 'classifier.weight', 'pre_classifier.bias', 'pre_classifier.weight']
+You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
+[distilbert_sst2_eda10 seed=44] defense eda 0.1: +6698 examples (6698 requested)
+[distilbert_sst2_eda10 seed=44] device=cuda train=73675
+  ep 0.50 step 1152/6909 loss 0.3315 val_acc 0.9014 val_f1 0.9012 * (58s)
+  ep 1.00 step 2303/6909 loss 0.1901 val_acc 0.9025 val_f1 0.9025 * (116s)
+  ep 1.50 step 3455/6909 loss 0.1235 val_acc 0.9025 val_f1 0.9024 (174s)
+  ep 2.00 step 4606/6909 loss 0.1181 val_acc 0.9128 val_f1 0.9127 * (232s)
+  ep 2.50 step 5758/6909 loss 0.0802 val_acc 0.9094 val_f1 0.9094 (291s)
+  ep 3.00 step 6909/6909 loss 0.0811 val_acc 0.9151 val_f1 0.9151 * (348s)
+[distilbert_sst2_eda10 seed=44] done: val_acc=0.9151 test_acc=0.9231 test_f1=0.9231
+$ python -m src.training --config configs/distilbert_sst2_bt10.yaml --seed 44 --skip-existing --results-root /kaggle/working/results --checkpoint-root /kaggle/working/checkpoints
+Some weights of DistilBertForSequenceClassification were not initialized from the model checkpoint at distilbert-base-uncased and are newly initialized: ['classifier.bias', 'classifier.weight', 'pre_classifier.bias', 'pre_classifier.weight']
+You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
+[distilbert_sst2_bt10 seed=44] defense backtranslation 0.1: +6698 examples (6698 requested)
+[distilbert_sst2_bt10 seed=44] device=cuda train=73675
+  ep 0.50 step 1152/6909 loss 0.3359 val_acc 0.8911 val_f1 0.8910 * (59s)
+  ep 1.00 step 2303/6909 loss 0.1926 val_acc 0.8945 val_f1 0.8944 * (117s)
+  ep 1.50 step 3455/6909 loss 0.1241 val_acc 0.8956 val_f1 0.8955 * (176s)
+  ep 2.00 step 4606/6909 loss 0.1191 val_acc 0.9002 val_f1 0.9002 * (235s)
+  ep 2.50 step 5758/6909 loss 0.0786 val_acc 0.9060 val_f1 0.9059 * (293s)
+  ep 3.00 step 6909/6909 loss 0.0811 val_acc 0.9048 val_f1 0.9047 (352s)
+[distilbert_sst2_bt10 seed=44] done: val_acc=0.9060 test_acc=0.9171 test_f1=0.9171
+$ python -m src.attacks --config configs/distilbert_sst2_at10.yaml configs/distilbert_sst2_eda10.yaml configs/distilbert_sst2_bt10.yaml --attacks deepwordbug textfooler pwws backtranslation --checkpoint-root /kaggle/working/checkpoints --results-root /kaggle/working/results
+=== run 1/36: distilbert_sst2_at10 deepwordbug seed 42
+[/kaggle/working/results/attacks/distilbert_sst2_at10/deepwordbug/42] 0 done, 500 to attack
+/usr/local/lib/python3.13/dist-packages/jieba/_compat.py:18: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  import pkg_resources
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_at10/deepwordbug/42] clean 0.912 | under attack 0.230 | ASR 0.748
+=== run 2/36: distilbert_sst2_at10 textfooler seed 42
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_at10/textfooler/42] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_at10/textfooler/42] clean 0.912 | under attack 0.096 | ASR 0.895
+=== run 3/36: distilbert_sst2_at10 pwws seed 42
+[nltk_data] Downloading package omw-1.4 to /usr/share/nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_at10/pwws/42] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_at10/pwws/42] clean 0.912 | under attack 0.196 | ASR 0.785
+=== run 4/36: distilbert_sst2_at10 backtranslation seed 42
+[/kaggle/working/results/attacks/distilbert_sst2_at10/backtranslation/42] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_at10/backtranslation/42] clean 0.912 | under attack 0.778 | ASR 0.147
+=== run 5/36: distilbert_sst2_eda10 deepwordbug seed 42
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/deepwordbug/42] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/deepwordbug/42] clean 0.930 | under attack 0.142 | ASR 0.847
+=== run 6/36: distilbert_sst2_eda10 textfooler seed 42
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/textfooler/42] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/textfooler/42] clean 0.930 | under attack 0.040 | ASR 0.957
+=== run 7/36: distilbert_sst2_eda10 pwws seed 42
+[nltk_data] Downloading package omw-1.4 to /usr/share/nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/pwws/42] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/pwws/42] clean 0.930 | under attack 0.134 | ASR 0.856
+=== run 8/36: distilbert_sst2_eda10 backtranslation seed 42
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/backtranslation/42] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/backtranslation/42] clean 0.930 | under attack 0.796 | ASR 0.144
+=== run 9/36: distilbert_sst2_bt10 deepwordbug seed 42
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/deepwordbug/42] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/deepwordbug/42] clean 0.926 | under attack 0.124 | ASR 0.866
+=== run 10/36: distilbert_sst2_bt10 textfooler seed 42
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/textfooler/42] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/textfooler/42] clean 0.926 | under attack 0.032 | ASR 0.965
+=== run 11/36: distilbert_sst2_bt10 pwws seed 42
+[nltk_data] Downloading package omw-1.4 to /usr/share/nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/pwws/42] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/pwws/42] clean 0.926 | under attack 0.114 | ASR 0.877
+=== run 12/36: distilbert_sst2_bt10 backtranslation seed 42
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/backtranslation/42] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/backtranslation/42] clean 0.926 | under attack 0.798 | ASR 0.138
+=== run 13/36: distilbert_sst2_at10 deepwordbug seed 43
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_at10/deepwordbug/43] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_at10/deepwordbug/43] clean 0.906 | under attack 0.186 | ASR 0.795
+=== run 14/36: distilbert_sst2_at10 textfooler seed 43
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_at10/textfooler/43] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_at10/textfooler/43] clean 0.906 | under attack 0.078 | ASR 0.914
+=== run 15/36: distilbert_sst2_at10 pwws seed 43
+[nltk_data] Downloading package omw-1.4 to /usr/share/nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_at10/pwws/43] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_at10/pwws/43] clean 0.906 | under attack 0.176 | ASR 0.806
+=== run 16/36: distilbert_sst2_at10 backtranslation seed 43
+[/kaggle/working/results/attacks/distilbert_sst2_at10/backtranslation/43] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_at10/backtranslation/43] clean 0.906 | under attack 0.760 | ASR 0.161
+=== run 17/36: distilbert_sst2_eda10 deepwordbug seed 43
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/deepwordbug/43] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/deepwordbug/43] clean 0.924 | under attack 0.130 | ASR 0.859
+=== run 18/36: distilbert_sst2_eda10 textfooler seed 43
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/textfooler/43] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/textfooler/43] clean 0.924 | under attack 0.032 | ASR 0.965
+=== run 19/36: distilbert_sst2_eda10 pwws seed 43
+[nltk_data] Downloading package omw-1.4 to /usr/share/nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/pwws/43] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/pwws/43] clean 0.924 | under attack 0.124 | ASR 0.866
+=== run 20/36: distilbert_sst2_eda10 backtranslation seed 43
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/backtranslation/43] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/backtranslation/43] clean 0.924 | under attack 0.784 | ASR 0.152
+=== run 21/36: distilbert_sst2_bt10 deepwordbug seed 43
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/deepwordbug/43] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/deepwordbug/43] clean 0.932 | under attack 0.128 | ASR 0.863
+=== run 22/36: distilbert_sst2_bt10 textfooler seed 43
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/textfooler/43] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/textfooler/43] clean 0.932 | under attack 0.044 | ASR 0.953
+=== run 23/36: distilbert_sst2_bt10 pwws seed 43
+[nltk_data] Downloading package omw-1.4 to /usr/share/nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/pwws/43] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/pwws/43] clean 0.932 | under attack 0.128 | ASR 0.863
+=== run 24/36: distilbert_sst2_bt10 backtranslation seed 43
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/backtranslation/43] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/backtranslation/43] clean 0.932 | under attack 0.798 | ASR 0.144
+=== run 25/36: distilbert_sst2_at10 deepwordbug seed 44
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_at10/deepwordbug/44] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_at10/deepwordbug/44] clean 0.908 | under attack 0.168 | ASR 0.815
+=== run 26/36: distilbert_sst2_at10 textfooler seed 44
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_at10/textfooler/44] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_at10/textfooler/44] clean 0.908 | under attack 0.068 | ASR 0.925
+=== run 27/36: distilbert_sst2_at10 pwws seed 44
+[nltk_data] Downloading package omw-1.4 to /usr/share/nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_at10/pwws/44] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_at10/pwws/44] clean 0.908 | under attack 0.148 | ASR 0.837
+=== run 28/36: distilbert_sst2_at10 backtranslation seed 44
+[/kaggle/working/results/attacks/distilbert_sst2_at10/backtranslation/44] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_at10/backtranslation/44] clean 0.908 | under attack 0.766 | ASR 0.156
+=== run 29/36: distilbert_sst2_eda10 deepwordbug seed 44
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/deepwordbug/44] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/deepwordbug/44] clean 0.934 | under attack 0.124 | ASR 0.867
+=== run 30/36: distilbert_sst2_eda10 textfooler seed 44
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/textfooler/44] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/textfooler/44] clean 0.934 | under attack 0.036 | ASR 0.961
+=== run 31/36: distilbert_sst2_eda10 pwws seed 44
+[nltk_data] Downloading package omw-1.4 to /usr/share/nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/pwws/44] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/pwws/44] clean 0.934 | under attack 0.124 | ASR 0.867
+=== run 32/36: distilbert_sst2_eda10 backtranslation seed 44
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/backtranslation/44] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_eda10/backtranslation/44] clean 0.934 | under attack 0.788 | ASR 0.156
+=== run 33/36: distilbert_sst2_bt10 deepwordbug seed 44
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/deepwordbug/44] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/deepwordbug/44] clean 0.922 | under attack 0.142 | ASR 0.846
+=== run 34/36: distilbert_sst2_bt10 textfooler seed 44
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/textfooler/44] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/textfooler/44] clean 0.922 | under attack 0.040 | ASR 0.957
+=== run 35/36: distilbert_sst2_bt10 pwws seed 44
+[nltk_data] Downloading package omw-1.4 to /usr/share/nltk_data...
+[nltk_data]   Package omw-1.4 is already up-to-date!
+textattack: Goal function <class 'textattack.goal_functions.classification.untargeted_classification.UntargetedClassification'> compatible with model DistilBertForSequenceClassification.
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/pwws/44] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/pwws/44] clean 0.922 | under attack 0.138 | ASR 0.850
+=== run 36/36: distilbert_sst2_bt10 backtranslation seed 44
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/backtranslation/44] 0 done, 500 to attack
+[/kaggle/working/results/attacks/distilbert_sst2_bt10/backtranslation/44] clean 0.922 | under attack 0.784 | ASR 0.150
+$ python -m src.evaluation --attack-root /kaggle/working/results/attacks
+                model          attack  n_seeds  clean_accuracy_mean  clean_accuracy_std  accuracy_under_attack_mean  accuracy_under_attack_std  attack_success_rate_mean  attack_success_rate_std  avg_pct_words_perturbed_mean  avg_pct_words_perturbed_std  avg_num_queries_mean  avg_num_queries_std  avg_similarity_mean  avg_similarity_std
+ distilbert_sst2_at10 backtranslation        3               0.9087              0.0031                      0.7680                     0.0092                    0.1548                   0.0072                       33.2164                       0.9643               12.8863               0.0312               0.8738              0.0011
+ distilbert_sst2_at10     deepwordbug        3               0.9087              0.0031                      0.1947                     0.0319                    0.7858                   0.0345                       20.7021                       0.8653               28.6864               0.3976               0.7591              0.0178
+ distilbert_sst2_at10            pwws        3               0.9087              0.0031                      0.1733                     0.0241                    0.8093                   0.0261                       15.8189                       0.3982              133.6921               0.2613               0.8059              0.0081
+ distilbert_sst2_at10      textfooler        3               0.9087              0.0031                      0.0807                     0.0142                    0.9113                   0.0154                       19.1740                       0.5024               99.6584               3.4433               0.7929              0.0039
+ distilbert_sst2_bt10 backtranslation        3               0.9267              0.0050                      0.7933                     0.0081                    0.1439                   0.0057                       29.9512                       1.7752               12.9186               0.0200               0.8840              0.0107
+ distilbert_sst2_bt10     deepwordbug        3               0.9267              0.0050                      0.1313                     0.0095                    0.8582                   0.0108                       17.0573                       0.6957               24.1938               0.9030               0.8004              0.0118
+ distilbert_sst2_bt10            pwws        3               0.9267              0.0050                      0.1267                     0.0121                    0.8633                   0.0133                       14.1641                       0.3454              128.4067               0.4361               0.8182              0.0041
+ distilbert_sst2_bt10      textfooler        3               0.9267              0.0050                      0.0387                     0.0061                    0.9583                   0.0065                       15.7422                       0.4307               78.6500               1.7095               0.8206              0.0052
+distilbert_sst2_eda10 backtranslation        3               0.9293              0.0050                      0.7893                     0.0061                    0.1506                   0.0062                       30.6405                       1.1771               12.9232               0.0058               0.8815              0.0038
+distilbert_sst2_eda10     deepwordbug        3               0.9293              0.0050                      0.1320                     0.0092                    0.8580                   0.0100                       16.4678                       0.2883               23.7411               0.3759               0.8089              0.0062
+distilbert_sst2_eda10            pwws        3               0.9293              0.0050                      0.1273                     0.0058                    0.8630                   0.0062                       13.7160                       0.2023              127.7691               0.8506               0.8244              0.0050
+distilbert_sst2_eda10      textfooler        3               0.9293              0.0050                      0.0360                     0.0040                    0.9613                   0.0042                       15.7416                       0.2746               78.7390               1.3453               0.8185              0.0048
