@@ -13,6 +13,7 @@ import yaml
 from models.utils import (
     REPO_ROOT,
     ExperimentConfig,
+    checkpoint_sha256,
     dir_size_bytes,
     get_device,
     load_analysis_config,
@@ -33,7 +34,7 @@ MODEL_CONFIGS = sorted(
     and p.name not in ("attacks.yaml", "defenses.yaml", "demo.yaml")
 )
 # Suite-level configs (not experiments), kept out of the list above.
-MODEL_CONFIGS = [p for p in MODEL_CONFIGS if p.name != "analysis.yaml"]
+MODEL_CONFIGS = [p for p in MODEL_CONFIGS if p.name not in ("analysis.yaml", "hub.yaml")]
 
 
 def _draw() -> tuple[float, float, float]:
@@ -216,3 +217,15 @@ def test_analysis_config_rejects_bad_values(tmp_path: Path, key: str, value: obj
     path.write_text(yaml.safe_dump(raw), encoding="utf-8")
     with pytest.raises(ValueError):
         load_analysis_config(path)
+
+
+def test_checkpoint_sha256_is_content_and_path_sensitive(tmp_path: Path) -> None:
+    (tmp_path / "a.bin").write_bytes(b"weights")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "b.json").write_text("{}", encoding="utf-8")
+    h = checkpoint_sha256(tmp_path)
+    (tmp_path / "README.md").write_text("card", encoding="utf-8")
+    assert checkpoint_sha256(tmp_path) != h
+    assert checkpoint_sha256(tmp_path, exclude=("README.md",)) == h
+    (tmp_path / "a.bin").write_bytes(b"weightz")
+    assert checkpoint_sha256(tmp_path, exclude=("README.md",)) != h

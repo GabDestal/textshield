@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -10,15 +12,24 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 
-from models.utils import REPO_ROOT, load_attack_config, load_demo_config, load_raw_config
+from models.utils import (
+    REPO_ROOT,
+    checkpoint_sha256,
+    load_attack_config,
+    load_demo_config,
+    load_raw_config,
+)
 from src.demo import (
     CHECKPOINT_ROOT_ENV,
+    HUB_NON_CHECKPOINT_FILES,
+    ChecksumError,
     InputError,
     checkpoint_dir,
     diff_html,
     model_info,
     predict_timed,
     prepare_text,
+    resolve_checkpoint,
     run_live_attack,
     word_diff,
 )
@@ -53,6 +64,8 @@ def _demo_yaml(tmp_path: Path, **overrides: object) -> Path:
     raw = load_raw_config(DEMO_YAML)
     raw["clean"] |= {"experiment": "clean_exp", "seed": 42}
     raw["defended"] |= {"experiment": "defended_exp", "seed": 42}
+    for side in ("clean", "defended"):
+        raw[side].pop("hub", None)  # no network in tests unless a test adds a fake hub
     raw["attacks"] = ["deepwordbug"]  # no downloads (TextFooler fetches embeddings + USE)
     raw["examples"] = ["a great and wonderful film"]
     raw |= overrides
@@ -182,3 +195,107 @@ def test_app_missing_checkpoint(
     at = _app().run()
     assert not at.exception
     assert sum("no checkpoint" in e.value for e in at.error) == 2
+
+
+# --------------------------------------------------------------------------- Hub checkpoints
+FAKE_REV = "a" * 40
+
+
+def _with_hub(tmp_path: Path, sha: str) -> Path:
+    path = _demo_yaml(tmp_path)
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    for side in ("clean", "defended"):
+        raw[side]["hub"] = {"repo_id": "user/tiny", "revision": FAKE_REV, "sha256": sha}
+    path.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    return path
+
+
+def _fake_snapshot(src: Path, dest: Path, calls: list[dict]):  # noqa: ANN202
+    def download(**kwargs: object) -> str:
+        calls.append(kwargs)
+        if not dest.exists():
+            shutil.copytree(src, dest)
+            (dest / "README.md").write_text("model card", encoding="utf-8")  # not hashed
+        return str(dest)
+
+    return download
+
+
+def test_resolve_checkpoint_local(ckpt_root: Path, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv(CHECKPOINT_ROOT_ENV, str(ckpt_root))
+    local = ckpt_root / "clean_exp" / "42"
+    cfg = load_demo_config(_demo_yaml(tmp_path))
+    r = resolve_checkpoint(cfg, cfg.clean)
+    assert (r.directory, r.source, r.verified) == (local, "local", None)
+    cfg = load_demo_config(_with_hub(tmp_path, checkpoint_sha256(local)))
+    assert resolve_checkpoint(cfg, cfg.clean).verified is True
+    cfg = load_demo_config(_with_hub(tmp_path, "0" * 64))
+    r = resolve_checkpoint(cfg, cfg.clean, download=lambda **k: pytest.fail("no download"))
+    assert (r.source, r.verified) == ("local", False)  # a re-trained model is still usable
+
+
+def test_resolve_checkpoint_downloads_and_verifies(
+    ckpt_root: Path, tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setenv(CHECKPOINT_ROOT_ENV, str(tmp_path / "empty"))
+    src = ckpt_root / "clean_exp" / "42"
+    calls: list[dict] = []
+    fake = _fake_snapshot(src, tmp_path / "snapshot", calls)
+    cfg = load_demo_config(_with_hub(tmp_path, checkpoint_sha256(src)))
+    r = resolve_checkpoint(cfg, cfg.clean, download=fake)
+    assert (r.source, r.verified) == ("hub", True)
+    assert calls[0]["revision"] == FAKE_REV and calls[0]["repo_id"] == "user/tiny"
+    assert set(calls[0]["ignore_patterns"]) == set(HUB_NON_CHECKPOINT_FILES)
+    assert (r.directory / "meta.json").exists()
+
+    bad = load_demo_config(_with_hub(tmp_path, "0" * 64))
+    with pytest.raises(ChecksumError, match="refusing"):
+        resolve_checkpoint(bad, bad.clean, download=fake)
+    cfg = load_demo_config(_demo_yaml(tmp_path))  # no hub entry, no local checkpoint
+    assert resolve_checkpoint(cfg, cfg.clean).source == "missing"
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("revision", "main"), ("sha256", "abc"), ("repo_id", "no-user")],
+)
+def test_demo_config_rejects_bad_hub(tmp_path: Path, field: str, value: str) -> None:
+    raw = yaml.safe_load(_with_hub(tmp_path, "0" * 64).read_text(encoding="utf-8"))
+    raw["clean"]["hub"][field] = value
+    p = tmp_path / "bad.yaml"
+    p.write_text(yaml.safe_dump(raw), encoding="utf-8")
+    with pytest.raises(ValueError, match="hub"):
+        load_demo_config(p)
+
+
+def test_repo_hub_hashes_match_attack_runs() -> None:
+    # The pinned checksum must be the checkpoint every committed attack run was computed with.
+    cfg = load_demo_config(DEMO_YAML)
+    for model in (cfg.clean, cfg.defended):
+        assert model.hub is not None, f"{model.experiment}: no hub entry"
+        runs = sorted(
+            (REPO_ROOT / "results" / "attacks" / model.experiment).glob(f"*/{model.seed}/run.json")
+        )
+        assert runs, model.experiment
+        recorded = {json.loads(r.read_text(encoding="utf-8"))["checkpoint_sha256"] for r in runs}
+        assert recorded == {model.hub.sha256}
+
+
+def test_app_downloads_from_hub(
+    ckpt_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import huggingface_hub
+
+    src = ckpt_root / "clean_exp" / "42"
+    calls: list[dict] = []
+    monkeypatch.setattr(
+        huggingface_hub, "snapshot_download", _fake_snapshot(src, tmp_path / "snap", calls)
+    )
+    monkeypatch.setenv(CHECKPOINT_ROOT_ENV, str(tmp_path / "empty"))
+    monkeypatch.setenv("TEXTSHIELD_DEMO_CONFIG", str(_with_hub(tmp_path, checkpoint_sha256(src))))
+    at = _app().run()
+    assert not at.exception, at.exception
+    assert not at.error, [e.value for e in at.error]
+    assert sum("sha256 verified" in c.value for c in at.caption) == 2
+    at.text_area[0].set_value("a great and wonderful film").run()
+    assert [m.value for m in at.metric] == ["positive", "positive"]

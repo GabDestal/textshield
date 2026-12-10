@@ -29,7 +29,6 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
-import hashlib
 import json
 import time
 from collections.abc import Callable, Sequence
@@ -44,6 +43,7 @@ from models.utils import (
     AttackSuiteConfig,
     ExperimentConfig,
     RecipeConfig,
+    checkpoint_sha256,
     hardware_info,
     load_attack_config,
     load_config,
@@ -112,25 +112,6 @@ def example_seed(seed: int, subset_idx: int) -> int:
         A 32-bit seed (``SeedSequence`` mixing avoids collisions such as (42, 1) vs (43, 0)).
     """
     return int(np.random.SeedSequence([seed, subset_idx]).generate_state(1)[0])
-
-
-def checkpoint_sha256(directory: str | Path) -> str:
-    """Hash every file of a checkpoint, to tie attack results to the exact attacked model.
-
-    Args:
-        directory: Checkpoint directory.
-
-    Returns:
-        Hex digest over sorted relative paths and file bytes.
-    """
-    directory = Path(directory)
-    h = hashlib.sha256()
-    for f in sorted(p for p in directory.rglob("*") if p.is_file()):
-        h.update(f.relative_to(directory).as_posix().encode())
-        with open(f, "rb") as fh:
-            for chunk in iter(lambda: fh.read(1 << 20), b""):
-                h.update(chunk)
-    return h.hexdigest()
 
 
 def result_record(

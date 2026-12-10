@@ -234,7 +234,9 @@ def test_add_valid_asr_per_run() -> None:
     out = add_valid_asr(runs, {"tf": 0.5})
     cols = list(out.columns)
     assert cols[cols.index("attack_success_rate") + 1 : cols.index("attack_success_rate") + 3] == [
-        "label_preservation_rate", "valid_attack_success_rate"]
+        "label_preservation_rate",
+        "valid_attack_success_rate",
+    ]
     assert out["valid_attack_success_rate"].iloc[0] == pytest.approx(0.4)
     assert np.isnan(out["valid_attack_success_rate"].iloc[1])
     assert add_valid_asr(runs, None) is runs

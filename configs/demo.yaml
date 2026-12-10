@@ -2,7 +2,10 @@
 # so a live attack is the same attack as in the robustness tables.
 
 # <experiment>/<seed>/ checkpoints live here. The TEXTSHIELD_CHECKPOINT_ROOT environment variable
-# overrides it (Docker mounts the host's checkpoints/ folder).
+# overrides it. A model with no local checkpoint is downloaded from the Hugging Face Hub (hub:
+# below) at a pinned commit, into the HF cache, and loaded only if its sha256 matches the value
+# every attack run recorded (results/attacks/<experiment>/*/<seed>/run.json; checked by
+# tests/test_demo.py). Published with `python -m src.hub publish` (configs/hub.yaml).
 checkpoint_root: checkpoints
 device: cpu          # latencies comparable between the laptop and the Docker image
 seed: 42             # set before every live attack (DeepWordBug's character edits are random)
@@ -20,10 +23,18 @@ clean:
   name: DistilBERT (clean)
   experiment: distilbert_sst2
   seed: 42
+  hub:
+    repo_id: GabDestal/textshield-distilbert-sst2
+    revision: a5822927a3f4e4ec8187e600401cf1ff1e84eb7b
+    sha256: 6cebe466b19a7656d48b26a8f4e3675e13083ddc8d7f6e90a6bec5a5c04cd054
 defended:
   name: DistilBERT + adversarial training (10%)
   experiment: distilbert_sst2_at10
   seed: 42
+  hub:
+    repo_id: GabDestal/textshield-distilbert-sst2-at10
+    revision: c84cd793d63508e567380f3538a88197cda1515b
+    sha256: e2751f4a0f22f12510197537809c52b18100cef6e1d90914e854b84cd32d1cb2
 
 # From the 500-sentence attack subset, using the seed-42 batch runs
 # (results/attacks/distilbert_sst2{,_at10}/{textfooler,deepwordbug}/42/examples.csv):

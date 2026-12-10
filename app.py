@@ -2,7 +2,8 @@
 
 Run: ``streamlit run app.py``. Settings: ``configs/demo.yaml`` (or the file named by
 ``$TEXTSHIELD_DEMO_CONFIG``); checkpoints under ``checkpoints/`` (or
-``$TEXTSHIELD_CHECKPOINT_ROOT``). Logic lives in :mod:`src.demo`; this file is only layout.
+``$TEXTSHIELD_CHECKPOINT_ROOT``), else downloaded from the Hugging Face Hub at the pinned,
+checksummed revision in the config. Logic lives in :mod:`src.demo`; this file is only layout.
 """
 
 from __future__ import annotations
@@ -24,11 +25,13 @@ from models.utils import (
 from src.demo import (
     AttackOutcome,
     InputError,
+    ResolvedCheckpoint,
     checkpoint_dir,
     diff_html,
     model_info,
     predict_timed,
     prepare_text,
+    resolve_checkpoint,
     run_live_attack,
     word_diff,
 )
@@ -44,10 +47,14 @@ CSS = """
 """
 
 
-@st.cache_resource(show_spinner="Loading configuration…")
 def get_configs() -> tuple[DemoConfig, AttackSuiteConfig]:
-    """Demo and attack settings (loaded once per server process)."""
-    path = os.environ.get(DEMO_CONFIG_ENV) or "configs/demo.yaml"
+    """Demo and attack settings (``$TEXTSHIELD_DEMO_CONFIG`` or ``configs/demo.yaml``)."""
+    return load_configs(os.environ.get(DEMO_CONFIG_ENV) or "configs/demo.yaml")
+
+
+@st.cache_resource(show_spinner="Loading configuration…")
+def load_configs(path: str) -> tuple[DemoConfig, AttackSuiteConfig]:
+    """Load the settings once per server process and config file (the path is the key)."""
     return load_demo_config(resolve_path(path)), load_attack_config(
         resolve_path("configs/attacks.yaml")
     )
@@ -70,20 +77,51 @@ def get_attack(directory: str, device: str, recipe_name: str) -> Any:
     return build_attack(get_classifier(directory, device), suite.recipe(recipe_name), suite)
 
 
+@st.cache_resource(
+    show_spinner="Fetching checkpoint (first run: ~256 MB from the Hugging Face Hub)…"
+)
+def get_checkpoint(cfg: DemoConfig, model: DemoModelConfig, local_dir: str) -> ResolvedCheckpoint:
+    """Resolve (and if needed download and verify) one checkpoint, once per server process.
+
+    ``local_dir`` is only part of the cache key: ``$TEXTSHIELD_CHECKPOINT_ROOT`` can change it.
+    """
+    return resolve_checkpoint(cfg, model)
+
+
 def load_side(cfg: DemoConfig, model: DemoModelConfig) -> tuple[TextClassifier | None, Path]:
     """Load one demo model, or show why it is unavailable."""
-    directory = checkpoint_dir(cfg, model)
-    if not (directory / "meta.json").exists():
+    try:
+        ckpt = get_checkpoint(cfg, model, str(checkpoint_dir(cfg, model)))
+    except Exception as e:  # network down, checksum mismatch: say so, keep the app up
+        st.error(f"**{model.name}**: could not get the checkpoint: {e}")
+        return None, Path()
+    directory = ckpt.directory
+    if ckpt.source == "missing":
         st.error(
-            f"**{model.name}**: no checkpoint at `{directory}`. Put the `{model.experiment}` "
-            f"seed-{model.seed} checkpoint there (see README, *Demo*)."
+            f"**{model.name}**: no checkpoint at `{directory}` and no Hub entry in the demo "
+            "config. Put the checkpoint there (see README, *Demo*)."
         )
         return None, directory
+    if ckpt.source == "local" and ckpt.verified is False:
+        st.warning(
+            f"**{model.name}**: the local checkpoint differs from the published one the "
+            "report's numbers come from (sha256 mismatch)."
+        )
     try:
         return get_classifier(str(directory), cfg.device), directory
     except Exception as e:  # corrupt or incompatible checkpoint: say so, keep the app up
         st.error(f"**{model.name}**: could not load `{directory}`: {e}")
         return None, directory
+
+
+def checkpoint_caption(cfg: DemoConfig, model: DemoModelConfig) -> str:
+    """Where the loaded checkpoint came from, for the model header."""
+    ckpt = get_checkpoint(cfg, model, str(checkpoint_dir(cfg, model)))
+    if ckpt.source == "hub" and model.hub is not None:
+        return f"from hf.co/{model.hub.repo_id} @ `{model.hub.revision[:7]}` · sha256 verified"
+    if ckpt.verified:
+        return "local checkpoint · sha256 matches the published one"
+    return "local checkpoint"
 
 
 def show_prediction(clf: TextClassifier, text: str) -> None:
@@ -144,6 +182,7 @@ def main() -> None:
             params = f"{info.n_params / 1e6:.1f} M parameters · " if info.n_params else ""
             st.caption(f"`{m.experiment}` seed {m.seed} · {info.model_type}")
             st.caption(f"{params}{info.size_mb:.0f} MB on disk · {cfg.device}")
+            st.caption(checkpoint_caption(cfg, m))
         st.header("Attack")
         attack_name = st.radio("Recipe", cfg.attacks, horizontal=True)
         st.caption(

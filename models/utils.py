@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import json
 import os
 import platform
 import random
+import re
 import subprocess
 import types
 import typing
@@ -591,6 +593,56 @@ class AnalysisConfig:
 
 
 @dataclass(frozen=True)
+class HubModelConfig:
+    """One checkpoint to publish.
+
+    Attributes:
+        experiment: Experiment name.
+        seed: Training seed.
+        repo_name: Hub repository name (under the logged-in account).
+    """
+
+    experiment: str
+    seed: int
+    repo_name: str
+
+
+@dataclass(frozen=True)
+class HubConfig:
+    """Hugging Face Hub publishing settings (``configs/hub.yaml``).
+
+    Attributes:
+        github_url: Code repository, linked from the model cards.
+        license: License of the published weights.
+        base_model: Pretrained model the checkpoints were fine-tuned from.
+        private: Create the Hub repositories as private.
+        models: Checkpoints to publish.
+    """
+
+    github_url: str
+    license: str
+    base_model: str
+    private: bool
+    models: list[HubModelConfig]
+
+
+@dataclass(frozen=True)
+class HubCheckpoint:
+    """A checkpoint published on the Hugging Face Hub, pinned and checksummed.
+
+    Attributes:
+        repo_id: Model repository, ``<user>/<name>``.
+        revision: Full commit hash (a branch name could move under the results).
+        sha256: Expected :func:`checkpoint_sha256` of the downloaded files; the value the
+            attack runs recorded (``results/attacks/<experiment>/*/<seed>/run.json``).
+    """
+
+    repo_id: str
+    revision: str
+    sha256: str
+
+
+@dataclass(frozen=True)
 class DemoModelConfig:
     """One model shown in the demo.
 
@@ -598,11 +650,13 @@ class DemoModelConfig:
         name: Display name.
         experiment: Experiment name (checkpoint folder under the checkpoint root).
         seed: Training seed (checkpoint subfolder).
+        hub: Where to download the checkpoint when it is not under the checkpoint root.
     """
 
     name: str
     experiment: str
     seed: int
+    hub: HubCheckpoint | None = None
 
 
 @dataclass(frozen=True)
@@ -916,6 +970,25 @@ def load_analysis_config(path: str | Path) -> AnalysisConfig:
     return cfg
 
 
+def load_hub_config(path: str | Path) -> HubConfig:
+    """Load and validate ``configs/hub.yaml``.
+
+    Args:
+        path: Path to the YAML file.
+
+    Returns:
+        The parsed config.
+
+    Raises:
+        ValueError: On no models or duplicate repository names.
+    """
+    cfg = _from_dict(HubConfig, load_raw_config(path))
+    names = [m.repo_name for m in cfg.models]
+    if not names or len(set(names)) != len(names):
+        raise ValueError("models must be non-empty with distinct repo_name")
+    return cfg
+
+
 def load_demo_config(path: str | Path) -> DemoConfig:
     """Load and validate ``configs/demo.yaml``.
 
@@ -936,6 +1009,16 @@ def load_demo_config(path: str | Path) -> DemoConfig:
     for ex in cfg.examples:
         if len(ex) > cfg.max_chars or len(ex.split()) > cfg.max_words:
             raise ValueError(f"example exceeds the input limits: {ex[:40]!r}")
+    for model in (cfg.clean, cfg.defended):
+        hub = model.hub
+        if hub is None:
+            continue
+        if not re.fullmatch(r"[0-9a-f]{40}", hub.revision):
+            raise ValueError(f"{model.experiment}: hub.revision must be a full commit hash")
+        if not re.fullmatch(r"[0-9a-f]{64}", hub.sha256):
+            raise ValueError(f"{model.experiment}: hub.sha256 must be a sha256 hex digest")
+        if hub.repo_id.count("/") != 1:
+            raise ValueError(f"{model.experiment}: hub.repo_id must be <user>/<name>")
     return cfg
 
 
@@ -1118,6 +1201,29 @@ def count_parameters(model: torch.nn.Module) -> int:
         Number of parameters with ``requires_grad``.
     """
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
+
+
+def checkpoint_sha256(directory: str | Path, exclude: tuple[str, ...] = ()) -> str:
+    """Hash every file of a checkpoint, to tie results to the exact model.
+
+    Used by the attack runs (``run.json``) and to verify checkpoints downloaded for the demo.
+
+    Args:
+        directory: Checkpoint directory.
+        exclude: Relative paths to leave out (e.g. a Hub repo's model card).
+
+    Returns:
+        Hex digest over sorted relative paths and file bytes.
+    """
+    directory = Path(directory)
+    h = hashlib.sha256()
+    files = (p for p in directory.rglob("*") if p.is_file())
+    for f in sorted(p for p in files if p.relative_to(directory).as_posix() not in exclude):
+        h.update(f.relative_to(directory).as_posix().encode())
+        with open(f, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+    return h.hexdigest()
 
 
 def dir_size_bytes(path: str | Path) -> int:

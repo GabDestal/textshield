@@ -1,0 +1,13 @@
+# Publishing the demo checkpoints to the Hugging Face Hub (src/hub.py). The pinned commit and
+# sha256 the demo downloads are in configs/demo.yaml (hub: entries), written after the upload.
+github_url: https://github.com/GabDestal/textshield
+license: apache-2.0                 # same as the base model (distilbert-base-uncased)
+base_model: distilbert-base-uncased
+private: false
+models:
+  - experiment: distilbert_sst2
+    seed: 42
+    repo_name: textshield-distilbert-sst2
+  - experiment: distilbert_sst2_at10
+    seed: 42
+    repo_name: textshield-distilbert-sst2-at10
