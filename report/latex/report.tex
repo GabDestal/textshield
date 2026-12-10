@@ -23,7 +23,7 @@
 \title{TextShield: Raw Attack Success Overstates the Fragility of Sentiment
 Classifiers, and Adversarial Training Buys Little}
 
-\author{Gabriel \\
+\author{Gabriel Destal \\
   CentraleSupélec \\
   NLP final project (Option 10: adversarial robustness) \\
   \texttt{github.com/GabDestal/textshield}}
@@ -106,9 +106,7 @@ which is closest to SEARs.
 
 \textbf{Validity of adversarial examples.} \citet{morris2020reevaluating} found that many
 successful word substitutions are not semantics-preserving or are ungrammatical when judged by
-humans, and that tightening constraints sharply lowers attack success. Adversarial GLUE
-\citep{wang2021adversarialglue} filtered machine-generated attacks with human annotators and
-discarded a large share. TextAttack \citep{morris2020textattack} unifies attack recipes, which
+humans, and that tightening constraints sharply lowers attack success. TextAttack \citep{morris2020textattack} unifies attack recipes, which
 makes these constraints explicit and comparable. These findings motivate our valid ASR: we
 measure label preservation by hand instead of assuming it.
 
