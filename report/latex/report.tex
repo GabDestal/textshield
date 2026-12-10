@@ -93,11 +93,11 @@ whether an edit preserves meaning becomes central. Our adversarial training foll
 data-level variant of \citet{goodfellow2015explaining}.
 
 \textbf{Attacks by granularity.} At character level, HotFlip \citep{ebrahimi2018hotflip} uses
-gradients to choose character flips and DeepWordBug applies
+gradients to choose character flips and DeepWordBug \citep{gao2018deepwordbug} applies
 swaps, insertions and deletions to the most important words in a black-box setting. At word
 level, \citet{alzantot2018generating} search synonym substitutions with a genetic algorithm,
 PWWS \citep{ren2019pwws} ranks WordNet \citep{miller1995wordnet} synonyms by saliency, and
-TextFooler replaces important words with counter-fitted embedding
+TextFooler \citep{jin2020textfooler} replaces important words with counter-fitted embedding
 neighbours \citep{mrksic2016counterfitting} under part-of-speech and sentence-encoder
 constraints. At sentence level, SCPN \citep{iyyer2018scpn} generates syntactically controlled
 paraphrases and SEARs \citep{ribeiro2018sears} derives rules from back-translation paraphrases.
@@ -169,7 +169,7 @@ schedule, gradient clipping at 1.0, two validation evaluations per epoch and ear
 with patience 6 on validation accuracy. Inputs are truncated at 128 tokens. All models use seeds 42, 43 and 44.
 
 \subsection{Attacks}
-DeepWordBug, TextFooler and PWWS
+DeepWordBug \citep{gao2018deepwordbug}, TextFooler \citep{jin2020textfooler} and PWWS
 \citep{ren2019pwws} run through TextAttack 0.3.11 with their default constraints and a budget of
 2,000 queries per example, on the same 500 test sentences for every model and seed. Examples
 misclassified before the attack are skipped; ASR is the share of successes among attacked
