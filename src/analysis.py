@@ -634,15 +634,61 @@ def capacity_hypothesis(
 
 
 # --------------------------------------------------------------------------- driver
-def write_analysis(cfg: AnalysisConfig, repo_root: Path) -> Path:
+def n_computed(name: str, df: pd.DataFrame) -> int | None:
+    """Rows of a checkpoint-dependent table that were computed (not ``skipped``).
+
+    Args:
+        name: Output table name.
+        df: The table.
+
+    Returns:
+        The count for ``transfer`` / ``vocab_hypothesis``, None for other tables.
+    """
+    if name == "transfer":
+        return int((~df["skipped"].astype(bool)).sum())
+    if name == "vocab_hypothesis":
+        return int((~df["scope"].astype(str).str.startswith("skipped")).sum())
+    return None
+
+
+def check_not_degraded(out: Path, outputs: dict[str, pd.DataFrame]) -> None:
+    """Refuse to replace checkpoint-dependent tables with ones that computed fewer rows.
+
+    ``transfer`` and ``vocab_hypothesis`` skip models whose checkpoint is not local, so a run
+    on a machine with fewer checkpoints would silently overwrite results with ``skipped`` rows.
+
+    Args:
+        out: Output folder holding the existing tables.
+        outputs: The new tables, by name.
+
+    Raises:
+        RuntimeError: If a new table has fewer computed rows than the existing one.
+    """
+    for name, df in outputs.items():
+        new, path = n_computed(name, df), out / f"{name}.csv"
+        if new is None or not path.exists():
+            continue
+        old = n_computed(name, pd.read_csv(path))
+        if old is not None and new < old:
+            raise RuntimeError(
+                f"{name}: {new} computed rows vs {old} in {path} (checkpoints missing here); "
+                "nothing written. Pass --force to replace it anyway."
+            )
+
+
+def write_analysis(cfg: AnalysisConfig, repo_root: Path, force: bool = False) -> Path:
     """Run every analysis and write the derived files.
 
     Args:
         cfg: Analysis config.
         repo_root: Repository root.
+        force: Write even if a checkpoint-dependent table would lose computed rows.
 
     Returns:
         The output folder.
+
+    Raises:
+        FileNotFoundError: If the BiLSTM checkpoints of the vocabulary hypothesis are missing.
     """
     from models.utils import load_defense_config
 
@@ -650,6 +696,17 @@ def write_analysis(cfg: AnalysisConfig, repo_root: Path) -> Path:
     results_root, attack_root = repo_root / "results", repo_root / "results" / "attacks"
     checkpoint_root = repo_root / "checkpoints"
     defense_data = repo_root / "data" / "processed" / cfg.dataset / "defenses"
+    h = cfg.vocab_hypothesis
+    missing = [
+        p.relative_to(repo_root).as_posix()
+        for p in (checkpoint_root / e / str(h.seed) / "vocab.json" for e in h.bilstm)
+        if not p.exists()
+    ]
+    if missing:
+        raise FileNotFoundError(
+            f"src.analysis needs the BiLSTM checkpoints {missing} (git-ignored; train them with "
+            "src.training, see README). The committed results/analysis/ were computed with them."
+        )
     out = repo_root / cfg.out_dir
     out.mkdir(parents=True, exist_ok=True)
     load = make_loader(results_root, attack_root)
@@ -683,6 +740,8 @@ def write_analysis(cfg: AnalysisConfig, repo_root: Path) -> Path:
             cfg.transfer.batch_size,
         ),
     }
+    if not force:
+        check_not_degraded(out, outputs)
     for name, df in outputs.items():
         df.to_csv(out / f"{name}.csv", index=False)
         print(f"{name}: {len(df)} rows -> {out / (name + '.csv')}")
@@ -713,10 +772,15 @@ def main(argv: list[str] | None = None) -> None:
 
     parser = argparse.ArgumentParser(description="Phase 5 analysis of finished runs.")
     parser.add_argument("--config", default="configs/analysis.yaml")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="write even if transfer / vocab tables would lose rows (fewer local checkpoints)",
+    )
     args = parser.parse_args(argv)
     cfg = load_analysis_config(REPO_ROOT / args.config)
     set_seed(cfg.seeds[0])
-    write_analysis(cfg, REPO_ROOT)
+    write_analysis(cfg, REPO_ROOT, force=args.force)
 
 
 if __name__ == "__main__":

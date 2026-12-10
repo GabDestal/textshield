@@ -28,13 +28,25 @@ models by paired bootstrap (Holm-corrected over 50 comparisons) and per-seed McN
   often) while an adaptive re-attack finds new ones: robustness gains stay small.
 
 ## Installation
-**Prerequisites:** Python 3.10, CUDA (optional, for GPU training)
+**Prerequisites:** Python 3.10 (TextAttack and the pinned TensorFlow need it), CUDA optional
+(GPU training of the transformers), Docker for the container. About 6 GB of packages.
 
 ```bash
-git clone https://github.com/<your-username>/textshield.git
+git clone https://github.com/GabDestal/textshield.git
 cd textshield
-python -m venv .venv && source .venv/bin/activate
+python3.10 -m venv .venv         # Windows: py -3.10 -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu   # optional: CPU-only torch
 pip install -r requirements.txt
+pip install -r requirements-notebooks.txt   # optional: run / re-execute the notebooks
+```
+Without the first `pip install torch` line, pip installs the default torch build: CUDA on
+Linux (several GB larger), CPU on Windows and macOS.
+
+**Tests and lint:**
+```bash
+pytest -q          # 174 tests; `slow` ones (real checkpoints, network) are deselected by default
+ruff check .
 ```
 
 ## Dataset
@@ -48,12 +60,16 @@ SST-2 (binary sentiment), from the Hugging Face hub; manifest in `data/processed
 | Attack subset | 500 | 241 | 259 | fixed random test subset, same for every model and attack |
 
 Preprocessing removes 371 duplicate train texts and 1 train text that appears in the test set
-(leakage); PTB bracket tokens are mapped back to brackets.
+(leakage); PTB bracket tokens are mapped back to brackets. Why the splits are built this way
+(train is phrase-level, val/test are sentences): `notebooks/exploration.ipynb`.
 
 ```bash
-python data/scripts/download_data.py
+python -m data.scripts.download_data --datasets sst2
 python -m src.preprocessing --datasets sst2
 ```
+The processed parquet files are git-ignored but `data/processed/sst2/manifest.json` is
+committed: on a fresh clone, preprocessing rebuilds the splits and checks their SHA-256 against
+it (it stops if the upstream data changed, so every result stays tied to the same splits).
 
 ## Model Architecture
 | Model | Parameters | Setup |
@@ -66,12 +82,25 @@ python -m src.preprocessing --datasets sst2
 All hyperparameters are in `configs/*.yaml`; selection on the validation set with early stopping.
 
 ## Training
+Results are committed and never overwritten (`src.training` refuses an existing
+`results/<experiment>/<seed>/`). To re-run a model, write to separate folders and compare:
+
 ```bash
-python -m src.training --config configs/distilbert_sst2.yaml --seed 42
-python -m src.training --config configs/distilbert_sst2_at10.yaml --seed 42   # a defended model
+# TF-IDF + LR: ~20 s on a CPU; reproduces the committed seed-42 test accuracy exactly (0.8210)
+python -m src.training --config configs/tfidf_logreg_sst2.yaml --seed 42 \
+    --results-root results/repro --checkpoint-root checkpoints/repro
+# BiLSTM: ~30 min per seed on a laptop CPU
+python -m src.training --config configs/bilstm_sst2.yaml --seed 42 \
+    --results-root results/repro --checkpoint-root checkpoints/repro
+# DistilBERT / RoBERTa / defended models: GPU (~5 min per DistilBERT seed on a T4)
+python -m src.training --config configs/distilbert_sst2.yaml --seed 42 \
+    --results-root results/repro --checkpoint-root checkpoints/repro
+python -m src.training --config configs/distilbert_sst2_at10.yaml --seed 42 \
+    --results-root results/repro --checkpoint-root checkpoints/repro   # a defended model
 ```
-Transformers were trained on a Kaggle T4 (`notebooks/kaggle_train.ipynb`, `kaggle_defenses.ipynb`),
-the baselines on a laptop CPU.
+Omit `--seed` to train all three seeds. Transformers were trained on a Kaggle T4
+(`notebooks/kaggle_train.ipynb`, `kaggle_defenses.ipynb`), the baselines on a laptop CPU.
+Checkpoints (`checkpoints/`, ~256 MB per DistilBERT) are not in the repository.
 
 ## Evaluation
 **Metrics:** clean accuracy and macro-F1 (test set); accuracy under attack, attack success rate
@@ -80,12 +109,14 @@ the baselines on a laptop CPU.
 resamples), Holm correction, per-seed McNemar. 3 seeds (42, 43, 44) everywhere.
 
 ```bash
-python -m src.attacks --config configs/distilbert_sst2.yaml        # attack runs
+python -m src.attacks --config configs/distilbert_sst2.yaml        # attack runs (needs checkpoints)
 python -m src.evaluation                                            # robustness table
 python -m src.evaluation --defense-report results/defenses/sst2     # defenses vs clean
-python -m src.analysis                                              # Phase 5 analysis
+python -m src.analysis                                              # Phase 5 analysis (needs checkpoints)
 python -m src.report                                                # figures + report/numbers.md
 ```
+Full mapping from each report table and figure to its command and file:
+[Reproducing the report](#reproducing-the-report).
 
 **Clean models** (test set, mean ± std over 3 seeds):
 
@@ -136,6 +167,30 @@ Back-translation has no label-preservation rate (its labels calibrate τ = 0.70)
 Every final number, with its source file: [`report/numbers.md`](report/numbers.md). Figures:
 `report/figures/` (robustness table, valid ASR, AT-ratio curve, τ curve, error types, defense Δ).
 
+## Reproducing the report
+Every number in the report is in [`report/numbers.md`](report/numbers.md), and each section
+there names its source file. The **last four commands** run on committed results only (no
+checkpoints, no GPU): on a fresh clone they regenerate the tables, all six figures and
+`numbers.md` byte-identically. The upstream steps need checkpoints and/or a GPU; their outputs
+are committed.
+
+| Report item | Command | Results file |
+|---|---|---|
+| Dataset table (numbers §1) | `python -m data.scripts.download_data --datasets sst2` then `python -m src.preprocessing --datasets sst2` | `data/processed/sst2/manifest.json` |
+| Dataset exploration (class balance, lengths, phrase vs sentence) | `python -m nbconvert --to notebook --execute --inplace notebooks/exploration.ipynb` | `notebooks/exploration.ipynb` |
+| Hyperparameters (§2) | (config files) | `configs/*.yaml` |
+| Clean models: accuracy, macro-F1, parameters (§3) | `python -m src.training --config configs/<model>.yaml` (GPU for transformers) | `results/<model>/<seed>/metrics.json` |
+| Attack runs | `python -m src.attacks --config configs/<model>.yaml` (needs checkpoints) | `results/attacks/<model>/<attack>/<seed>/` |
+| Back-translation candidates for the sentence-level attack | `python -m src.backtranslation --dataset sst2` (GPU recommended) | `data/processed/sst2/backtranslation_candidates.parquet` |
+| AT / EDA / BT training data (§9) | `python -m src.defenses adversarial\|eda\|bt-pool --config configs/<clean model>.yaml` | `data/processed/sst2/defenses/` |
+| Manual labelling sheet | `python -m src.evaluation --export-labelling results/labelling/sst2_seed42` (then labelled by hand) | `results/labelling/sst2_seed42/labelling.csv`, `key.csv` |
+| Robustness table, raw + valid ASR (§4) · **Fig. 1**, **Fig. 2** | `python -m src.evaluation` | `results/attacks/robustness_table.csv`, `robustness_runs.csv` |
+| Label preservation, error types, τ calibration (§6, §7) · **Fig. 4**, **Fig. 5** | `python -m src.evaluation --error-analysis results/labelling/sst2_seed42` | `results/labelling/sst2_seed42/error_analysis/` |
+| Defenses vs clean, CIs, Holm, McNemar (§8) · **Fig. 3** (AT ratio), **Fig. 6** (Δ with CIs) | `python -m src.evaluation --defense-report results/defenses/sst2` | `results/defenses/sst2/comparisons.csv` |
+| Capacity ablation (§5), Phase 5 analysis and hypotheses (§9, §10) | `python -m src.analysis` (needs the BiLSTM checkpoints; refuses to replace tables computed with more checkpoints) | `results/analysis/sst2/*.csv`, verdicts in `results/analysis/sst2/README.md` |
+| All figures + `report/numbers.md` | `python -m src.report` | `report/figures/fig{1..6}_*.png`, `report/numbers.md` |
+| Analysis notebook | `python -m nbconvert --to notebook --execute --inplace notebooks/analysis.ipynb` | `notebooks/analysis.ipynb` |
+
 ## Demo
 The demo compares clean DistilBERT with DistilBERT adversarially trained on 10% extra data (AT-10), side by side.
 - **Prediction:** each model shows its label, confidence and inference time.
@@ -144,9 +199,14 @@ The demo compares clean DistilBERT with DistilBERT adversarially trained on 10% 
 - **Transfer:** each column also shows whether that model's adversarial text fools the other model.
 - **Example inputs:** taken from the attack subset, with their seed-42 batch outcomes noted in `configs/demo.yaml`.
 
-The demo needs the seed-42 checkpoints of both models:
-- `checkpoints/distilbert_sst2/42/`: the Kaggle training notebook's output
-- `checkpoints/distilbert_sst2_at10/42/`: the Kaggle defenses notebook v1 output
+The demo needs the seed-42 checkpoints of both models (not in the repository):
+- `checkpoints/distilbert_sst2/42/`: the Kaggle training notebook's output, or
+  `python -m src.training --config configs/distilbert_sst2.yaml --seed 42` (GPU)
+- `checkpoints/distilbert_sst2_at10/42/`: the Kaggle defenses notebook v1 output, or the same
+  command with `configs/distilbert_sst2_at10.yaml` (needs the committed AT data in
+  `data/processed/sst2/defenses/`)
+
+Without them the app starts and shows, for each model, where its checkpoint is expected.
 
 ```bash
 streamlit run app.py
@@ -173,6 +233,15 @@ The image (about 5.8 GB, mostly TensorFlow for TextFooler's sentence encoder) ho
 docker build -t textshield .
 docker run -p 8501:8501 -v "$(pwd)/checkpoints:/app/checkpoints:ro" -v textshield-cache:/home/app textshield
 ```
+On Windows, the checkpoint mount needs a Windows path:
+```powershell
+# PowerShell
+docker run -p 8501:8501 -v "${PWD}/checkpoints:/app/checkpoints:ro" -v textshield-cache:/home/app textshield
+```
+```bash
+# Git Bash: stop MSYS from rewriting /app/... into C:/Program Files/Git/app/...
+MSYS_NO_PATHCONV=1 docker run -p 8501:8501 -v "$(pwd -W)/checkpoints:/app/checkpoints:ro" -v textshield-cache:/home/app textshield
+```
 Then open http://localhost:8501.
 
 ## Project Structure
@@ -181,7 +250,7 @@ textshield/
 ├── data/{raw,processed,scripts}/
 ├── models/{baseline,advanced,utils}.py
 ├── src/{preprocessing,training,attacks,backtranslation,defenses,evaluation,analysis,report,inference}.py
-├── notebooks/{exploration,analysis,kaggle_train,kaggle_attacks,kaggle_defenses}.ipynb
+├── notebooks/{exploration,analysis,kaggle_train,kaggle_attacks,kaggle_defenses,colab_train}.ipynb
 ├── configs/                  # base_sst2, 4 clean models, 10 defended, attacks, defenses, analysis
 ├── results/                  # per-run JSON/CSV, robustness table, defenses, labelling, analysis
 ├── report/{numbers.md,figures/}
@@ -190,6 +259,7 @@ textshield/
 ├── app.py
 ├── Dockerfile
 ├── requirements.txt
+├── requirements-notebooks.txt   # optional: jupyter / nbconvert for notebooks/
 └── README.md
 ```
 

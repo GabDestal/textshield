@@ -14,9 +14,11 @@ from models.utils import REPO_ROOT
 from src.analysis import (
     at_label_noise,
     capacity_hypothesis,
+    check_not_degraded,
     defended_experiments,
     effort_table,
     fooled_rate,
+    n_computed,
     outcome_transitions,
     parse_words_changed,
     selected_train_loss,
@@ -178,3 +180,15 @@ def test_defended_experiments_from_repo_configs() -> None:
     assert set(d["label"]) == {"AT-2.5", "AT-5", "AT-10", "EDA-10", "BT-10"}
     at = d[(d["clean"] == "distilbert_sst2") & (d["defense_type"] == "adversarial")]
     assert at["ratio"].tolist() == sorted(at["ratio"])
+
+
+def test_check_not_degraded(tmp_path: Path) -> None:
+    old = pd.DataFrame({"skipped": [False, False, True]})
+    old.to_csv(tmp_path / "transfer.csv", index=False)
+    check_not_degraded(tmp_path, {"transfer": old, "effort": pd.DataFrame({"a": [1]})})
+    worse = pd.DataFrame({"skipped": [False, True, True]})
+    with pytest.raises(RuntimeError, match="transfer"):
+        check_not_degraded(tmp_path, {"transfer": worse})
+    vocab = pd.DataFrame({"scope": ["successful attacks", "skipped: no local checkpoint"]})
+    assert n_computed("vocab_hypothesis", vocab) == 1
+    assert n_computed("effort", vocab) is None

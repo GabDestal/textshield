@@ -1,0 +1,6 @@
+# Optional: run and re-execute notebooks/*.ipynb (not needed by the code, tests or Docker image).
+#   pip install -r requirements.txt -r requirements-notebooks.txt
+#   python -m nbconvert --to notebook --execute --inplace notebooks/exploration.ipynb notebooks/analysis.ipynb
+jupyter==1.1.1
+nbconvert==7.17.2
+ipykernel==7.3.0
