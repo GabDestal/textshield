@@ -190,8 +190,8 @@ $\tau \in [0.70, 0.95]$.
 candidates and 100 successful seed-42 attacks (25 per model, 8 or 9 per model and attack),
 shuffled, with model predictions and sources hidden. Each row records whether a reader would
 still assign the gold label (\emph{yes}, \emph{no}, \emph{unsure}, the last counted as not
-preserved) and the main error type. Labels are LLM pre-annotations, reviewed and corrected by
-the author. For each TextAttack attack, \emph{valid ASR} $=$ ASR $\times$ the attack's
+preserved) and the main error type. Labels are LLM pre-annotations that I reviewed and
+corrected. For each TextAttack attack, \emph{valid ASR} $=$ ASR $\times$ the attack's
 label-preservation rate, pooled over models: an estimate of the share of attacked examples
 flipped \emph{without} changing the true label. We pool because a model $\times$ attack cell
 holds only 8 or 9 labels; rates carry Wilson 95\% intervals.
@@ -535,8 +535,8 @@ queries on average), so its ASR is not comparable to TextAttack's 2,000-query se
 \textbf{Ethics.} Attack code can help evade spam or moderation filters. Everything used here
 is public (TextAttack, published recipes) and the work is evaluation-oriented: it shows that
 clean accuracy should not be trusted as a measure of deployment safety and that robustness must
-be reported alongside it. Labels were produced from LLM pre-annotations reviewed and corrected
-by the author, which we disclose because annotator judgment is part of the evidence.
+be reported alongside it. Labels were produced from LLM pre-annotations that I reviewed and
+corrected; I disclose this because annotator judgment is part of the evidence.
 
 % ===================================================================== 7 conclusion
 \section{Conclusion and Future Work}
@@ -554,9 +554,8 @@ inter-annotator agreement.
 
 \section*{Use of AI assistants}
 Code, analyses and drafting were done with the help of an AI coding assistant (Claude Code);
-the author reviewed the work, checked every number against the results files and is
-responsible for the content. Manual labels started from LLM pre-annotations that the author
-reviewed and corrected.
+I reviewed the work, checked every number against the results files and am responsible for
+the content. Manual labels started from LLM pre-annotations that I reviewed and corrected.
 
 \bibliography{references}
 
