@@ -415,11 +415,12 @@ def fig_at_ratio(r: Results, out: Path) -> Path:
         The written path.
     """
     import matplotlib.pyplot as plt
+    from matplotlib.ticker import MaxNLocator
 
     rc = r.cfg.report
     at = r.defended[r.defended["label"].isin(AT_LABELS)]
     cleans = [m.experiment for m in r.cfg.models if m.experiment in set(at["clean"])]
-    fig, axes = plt.subplots(1, len(METRIC_ORDER), figsize=(11, 2.8))
+    fig, axes = plt.subplots(1, len(METRIC_ORDER), figsize=(7.4, 2.5))
     for ax, metric in zip(axes, METRIC_ORDER, strict=True):
         for clean in cleans:
             sub = at[at["clean"] == clean].sort_values("ratio")
@@ -454,11 +455,11 @@ def fig_at_ratio(r: Results, out: Path) -> Path:
         ax.set_title(r.attack_names[metric], fontsize=rc.font_size)
         ax.set_xticks([0, 2.5, 5, 10], ["0", "2.5", "5", "10"])
         ax.set_xlabel("AT ratio (%)")
+        ax.yaxis.set_major_locator(MaxNLocator(nbins=4, integer=True))
     axes[0].set_ylabel("Accuracy (%)")
     fig.legend(loc="upper right", ncol=len(cleans), bbox_to_anchor=(1.0, 1.0))
     fig.suptitle(
-        "Adversarial-training ratio ablation: accuracy with 95% bootstrap CI (band); "
-        "ringed = Holm-significant vs ratio 0",
+        "Accuracy vs AT ratio (0 = clean model), 95% CI band; ringed = Holm-significant",
         x=0.01,
         ha="left",
         fontsize=rc.font_size,
@@ -634,11 +635,12 @@ def fig_defense_forest(r: Results, out: Path) -> Path:
         The written path.
     """
     import matplotlib.pyplot as plt
+    from matplotlib.ticker import MaxNLocator
 
     rc = r.cfg.report
     order = [m.experiment for m in r.cfg.models if m.experiment in set(r.defended["clean"])]
     rows = pd.concat([r.defended[r.defended["clean"] == c] for c in order])
-    fig, axes = plt.subplots(1, len(METRIC_ORDER), figsize=(11, 3.6), sharey=True)
+    fig, axes = plt.subplots(1, len(METRIC_ORDER), figsize=(7.4, 3.6), sharey=True)
     ys = np.arange(len(rows))[::-1]
     for ax, metric in zip(axes, METRIC_ORDER, strict=True):
         d = r.defense[r.defense["metric"] == metric].set_index("defended").loc[rows["defended"]]
@@ -662,13 +664,13 @@ def fig_defense_forest(r: Results, out: Path) -> Path:
                 linewidth=1.5,
             )
         ax.set_title(r.attack_names[metric], fontsize=rc.font_size)
-        ax.set_xlabel("Δ accuracy (pp)")
+        ax.set_xlabel("Δ acc. (pp)")
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=3, integer=True))
         ax.grid(axis="y", visible=False)
     labels = [f"{r.names[c]} {lab}" for c, lab in zip(rows["clean"], rows["label"], strict=True)]
     axes[0].set_yticks(ys, labels)
     fig.suptitle(
-        "Defended − clean accuracy, 95% paired-bootstrap CI; filled = Holm-significant (50 "
-        "comparisons)",
+        "Defended − clean accuracy (pp), 95% CI; filled = Holm-significant",
         x=0.01,
         ha="left",
         fontsize=rc.font_size,
@@ -1004,19 +1006,26 @@ def numbers_labels(r: Results) -> str:
     Returns:
         Markdown section.
     """
+    from models.utils import load_defense_config
+    from src.evaluation import wilson_interval
+
     pres = pd.read_csv(r.labels / "preservation_by_model_attack.csv")
-    rows = [
-        {
-            "model": r.names.get(x.model, x.model),
-            "attack": r.attack_names.get(x.attack, x.attack),
-            "n": x.n,
-            "yes": x.n_yes,
-            "no": x.n_no,
-            "unsure": x.n_unsure,
-            "preserved (%)": fmt(x.label_preserved_rate, 1, 100),
-        }
-        for x in pres.itertuples()
-    ]
+    level = load_defense_config(r.root / "configs" / "defenses.yaml").statistics.ci_level
+    rows = []
+    for x in pres.itertuples():
+        lo, hi = wilson_interval(int(x.n_yes), int(x.n), level)
+        rows.append(
+            {
+                "model": r.names.get(x.model, x.model),
+                "attack": r.attack_names.get(x.attack, x.attack),
+                "n": x.n,
+                "yes": x.n_yes,
+                "no": x.n_no,
+                "unsure": x.n_unsure,
+                "preserved (%)": fmt(x.label_preserved_rate, 1, 100),
+                f"Wilson {100 * level:.0f}% CI": ci(lo, hi),
+            }
+        )
     counts = pd.read_csv(r.labels / "error_type_counts.csv")
     piv = counts.pivot(index="error_type", columns="attack", values="n_main").fillna(0).astype(int)
     et_rows = [
@@ -1030,7 +1039,8 @@ def numbers_labels(r: Results) -> str:
         + md_table(et_rows)
         + f"\n\nOverall label preserved over the {summary['n_attack_rows']} labelled "
         f"successful attacks: {fmt(summary['attack_label_preserved_rate'], 0, 100)}%. "
-        "'unsure' counts as not preserved. "
+        "'unsure' counts as not preserved. Wilson score intervals (`src.evaluation."
+        "wilson_interval`) at the `statistics.ci_level` of `configs/defenses.yaml`. "
         "Back-translation column = calibration candidates, not successful attacks."
     )
     return section(

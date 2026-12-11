@@ -236,28 +236,28 @@ Selected τ = 0.7 (config: 0.7).
 
 Source: `results/labelling/sst2_seed42/error_analysis/preservation_by_model_attack.csv`, `results/labelling/sst2_seed42/error_analysis/error_type_counts.csv`, `results/labelling/sst2_seed42/error_analysis/summary.json`
 
-| model | attack | n | yes | no | unsure | preserved (%) |
-|---|---|---|---|---|---|---|
-| BiLSTM | DeepWordBug | 8 | 8 | 0 | 0 | 100.0 |
-| BiLSTM | PWWS | 9 | 7 | 2 | 0 | 77.8 |
-| BiLSTM | TextFooler | 8 | 7 | 0 | 1 | 87.5 |
-| DistilBERT | DeepWordBug | 8 | 8 | 0 | 0 | 100.0 |
-| DistilBERT | PWWS | 8 | 6 | 2 | 0 | 75.0 |
-| DistilBERT | TextFooler | 9 | 6 | 2 | 1 | 66.7 |
-| RoBERTa-base | DeepWordBug | 8 | 8 | 0 | 0 | 100.0 |
-| RoBERTa-base | PWWS | 8 | 6 | 1 | 1 | 75.0 |
-| RoBERTa-base | TextFooler | 9 | 3 | 4 | 2 | 33.3 |
-| TF-IDF + LR | DeepWordBug | 9 | 9 | 0 | 0 | 100.0 |
-| TF-IDF + LR | PWWS | 8 | 7 | 0 | 1 | 87.5 |
-| TF-IDF + LR | TextFooler | 8 | 4 | 4 | 0 | 50.0 |
-| BiLSTM | all | 25 | 22 | 2 | 1 | 88.0 |
-| DistilBERT | all | 25 | 20 | 4 | 1 | 80.0 |
-| RoBERTa-base | all | 25 | 17 | 5 | 3 | 68.0 |
-| TF-IDF + LR | all | 25 | 20 | 4 | 1 | 80.0 |
-| all | DeepWordBug | 33 | 33 | 0 | 0 | 100.0 |
-| all | PWWS | 33 | 26 | 5 | 2 | 78.8 |
-| all | TextFooler | 34 | 20 | 10 | 4 | 58.8 |
-| all | all | 100 | 79 | 15 | 6 | 79.0 |
+| model | attack | n | yes | no | unsure | preserved (%) | Wilson 95% CI |
+|---|---|---|---|---|---|---|---|
+| BiLSTM | DeepWordBug | 8 | 8 | 0 | 0 | 100.0 | [67.6, 100.0] |
+| BiLSTM | PWWS | 9 | 7 | 2 | 0 | 77.8 | [45.3, 93.7] |
+| BiLSTM | TextFooler | 8 | 7 | 0 | 1 | 87.5 | [52.9, 97.8] |
+| DistilBERT | DeepWordBug | 8 | 8 | 0 | 0 | 100.0 | [67.6, 100.0] |
+| DistilBERT | PWWS | 8 | 6 | 2 | 0 | 75.0 | [40.9, 92.9] |
+| DistilBERT | TextFooler | 9 | 6 | 2 | 1 | 66.7 | [35.4, 87.9] |
+| RoBERTa-base | DeepWordBug | 8 | 8 | 0 | 0 | 100.0 | [67.6, 100.0] |
+| RoBERTa-base | PWWS | 8 | 6 | 1 | 1 | 75.0 | [40.9, 92.9] |
+| RoBERTa-base | TextFooler | 9 | 3 | 4 | 2 | 33.3 | [12.1, 64.6] |
+| TF-IDF + LR | DeepWordBug | 9 | 9 | 0 | 0 | 100.0 | [70.1, 100.0] |
+| TF-IDF + LR | PWWS | 8 | 7 | 0 | 1 | 87.5 | [52.9, 97.8] |
+| TF-IDF + LR | TextFooler | 8 | 4 | 4 | 0 | 50.0 | [21.5, 78.5] |
+| BiLSTM | all | 25 | 22 | 2 | 1 | 88.0 | [70.0, 95.8] |
+| DistilBERT | all | 25 | 20 | 4 | 1 | 80.0 | [60.9, 91.1] |
+| RoBERTa-base | all | 25 | 17 | 5 | 3 | 68.0 | [48.4, 82.8] |
+| TF-IDF + LR | all | 25 | 20 | 4 | 1 | 80.0 | [60.9, 91.1] |
+| all | DeepWordBug | 33 | 33 | 0 | 0 | 100.0 | [89.6, 100.0] |
+| all | PWWS | 33 | 26 | 5 | 2 | 78.8 | [62.2, 89.3] |
+| all | TextFooler | 34 | 20 | 10 | 4 | 58.8 | [42.2, 73.6] |
+| all | all | 100 | 79 | 15 | 6 | 79.0 | [70.0, 85.8] |
 
 **Main error type (counts)**
 
@@ -271,7 +271,7 @@ Source: `results/labelling/sst2_seed42/error_analysis/preservation_by_model_atta
 | synonym_swap | 0 | 0 | 16 | 15 |
 | typo | 0 | 33 | 1 | 0 |
 
-Overall label preserved over the 100 labelled successful attacks: 79%. 'unsure' counts as not preserved. Back-translation column = calibration candidates, not successful attacks.
+Overall label preserved over the 100 labelled successful attacks: 79%. 'unsure' counts as not preserved. Wilson score intervals (`src.evaluation.wilson_interval`) at the `statistics.ci_level` of `configs/defenses.yaml`. Back-translation column = calibration candidates, not successful attacks.
 
 ## 8. Defenses vs clean (Phase 4)
 

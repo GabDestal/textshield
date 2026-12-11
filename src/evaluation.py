@@ -278,6 +278,38 @@ def add_valid_asr(runs: pd.DataFrame, preservation: dict[str, float] | None) -> 
     return out
 
 
+def wilson_interval(k: int, n: int, level: float) -> tuple[float, float]:
+    """Wilson score interval for a binomial proportion ``k / n``.
+
+    Used for label-preservation rates, where ``n`` is small (8-34) and the rate can be 0 or 1:
+    unlike the normal (Wald) interval, Wilson stays inside [0, 1] and is not degenerate at
+    ``k == n``.
+
+    Args:
+        k: Successes (e.g. adversarial examples that keep the gold label).
+        n: Trials.
+        level: Confidence level, e.g. 0.95.
+
+    Returns:
+        ``(low, high)``; ``(nan, nan)`` when ``n == 0``.
+
+    Raises:
+        ValueError: If ``k`` is outside ``[0, n]`` or ``level`` outside (0, 1).
+    """
+    from scipy.stats import norm
+
+    if not 0 <= k <= n or not 0 < level < 1:
+        raise ValueError(f"wilson_interval needs 0 <= k <= n and 0 < level < 1 (k={k}, n={n})")
+    if n == 0:
+        return float("nan"), float("nan")
+    z = float(norm.ppf(0.5 + level / 2))
+    p = k / n
+    denom = 1 + z**2 / n
+    centre = (p + z**2 / (2 * n)) / denom
+    half = z * np.sqrt(p * (1 - p) / n + z**2 / (4 * n**2)) / denom
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
 def label_preservation_by_attack(path: Path) -> dict[str, float]:
     """Label-preservation rate per attack, pooled over models, from the error analysis.
 
