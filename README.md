@@ -1,4 +1,4 @@
-# TextShield — Adversarial Robustness for Text Classification
+# TextShield - Adversarial Robustness for Text Classification
 
 ## Overview
 Text classifiers that reach 90%+ accuracy can be flipped by edits a human barely notices: a typo,
